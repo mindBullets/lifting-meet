@@ -1,69 +1,191 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { ArrowRight, CircleAlert, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
+import { seedState } from "@/lib/meet";
+import { resetMeet } from "@/lib/meet-store";
+import {
+  ROUTE_KEYS,
+  type RouteKey,
+  UNKNOWN_STATUS,
+  getMeetsStatus,
+  subscribeMeets,
+} from "@/lib/storage";
+
+const SEED = seedState();
+const getServerStatus = () => UNKNOWN_STATUS;
+
+const VERSIONS: {
+  route: RouteKey;
+  title: string;
+  blurb: string;
+  detail: string;
+}[] = [
+  {
+    route: "a",
+    title: "Command center",
+    blurb: "The whole flight leads.",
+    detail:
+      "A full-width attempt grid with a right rail for the platform, division standings, and who is up next. Built for corrections and lookups that never stop.",
+  },
+  {
+    route: "b",
+    title: "Ledger with inline detail",
+    blurb: "Spreadsheet muscle memory carries the flow.",
+    detail:
+      "A dense row per lifter across all three lifts, with one unmissable platform pane that opens inline beneath whoever is up now. Keyboard first.",
+  },
+];
+
+export default function HubPage() {
+  const [confirming, setConfirming] = useState(false);
+
+  // Read straight from storage so the hub reflects a session even after the
+  // moderator navigates back from a route or switches tabs.
+  const status = useSyncExternalStore(
+    subscribeMeets,
+    getMeetsStatus,
+    getServerStatus,
+  );
+
+  const resetBoth = () => {
+    ROUTE_KEYS.forEach(resetMeet);
+    setConfirming(false);
+  };
+
+  const anyModified = ROUTE_KEYS.some((route) => status[route].modified);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-6 py-12">
+      <header>
+        <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+          Origin Strength &amp; Conditioning
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          Competition Manager
+        </h1>
+        <p className="mt-2 max-w-2xl text-muted-foreground">
+          Two approaches to the same screen: logging every attempt as it happens,
+          without losing the run of the meet. Both start from the same flight —{" "}
+          {SEED.meetName} · {SEED.flight} · {SEED.lifters.length} lifters ·
+          currently in squat.
+        </p>
+      </header>
+
+      <div className="mt-10 grid gap-4 sm:grid-cols-2">
+        {VERSIONS.map((version) => {
+          const s = status[version.route];
+          return (
+            <Link
+              key={version.route}
+              href={`/${version.route}`}
+              className="group flex flex-col rounded-xl border border-border bg-card p-5 transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+                  Version {version.route.toUpperCase()}
+                </span>
+                <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+              </div>
+
+              <h2 className="mt-3 text-xl font-semibold tracking-tight">
+                {version.title}
+              </h2>
+              <p className="text-sm font-medium text-muted-foreground">
+                {version.blurb}
+              </p>
+              <p className="mt-3 flex-1 text-sm text-muted-foreground">
+                {version.detail}
+              </p>
+
+              <div className="mt-5 flex items-center gap-2 border-t border-border pt-3">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-2 rounded-full",
+                    s.modified ? "bg-platform" : "bg-good",
+                  )}
+                />
+                <span className="text-xs text-muted-foreground">
+                  {s.modified
+                    ? `In progress · ${s.logged} attempt${s.logged === 1 ? "" : "s"} logged`
+                    : "Clean · at seed"}
+                </span>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Moderator controls — each route keeps its own state, so a session can be
+          reset without touching the other. */}
+      <section className="mt-8 rounded-xl border border-border p-5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold">Between sessions</h3>
+            <p className="text-sm text-muted-foreground">
+              {anyModified
+                ? "One or both versions carry a previous participant's meet. Reset before the next run."
+                : "Both versions are at seed and ready for a participant."}
+            </p>
+          </div>
+
+          {confirming ? (
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <CircleAlert className="size-3.5" aria-hidden />
+                Clears both A and B
+              </span>
+              <Button variant="outline" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button onClick={resetBoth}>Confirm reset</Button>
+            </div>
+          ) : (
+            <Button variant="outline" onClick={() => setConfirming(true)}>
+              <RotateCcw aria-hidden />
+              Reset both to seed
+            </Button>
+          )}
+        </div>
+
+        <div className="mt-5 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">Version B keys</h3>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Version B is keyboard first. These work without clicking in.
           </p>
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { keys: ["↑", "↓"], label: "Move the active row" },
+              { keys: ["G"], label: "Log a good lift" },
+              { keys: ["N"], label: "Log a no lift" },
+              { keys: ["W"], label: "Change the pending weight" },
+              { keys: ["Z"], label: "Undo the last result" },
+              { keys: ["↵"], label: "Jump back to the platform" },
+            ].map((item) => (
+              <div key={item.label} className="flex items-center gap-2">
+                <dt className="w-14 shrink-0">
+                  <KbdGroup>
+                    {item.keys.map((k) => (
+                      <Kbd key={k}>{k}</Kbd>
+                    ))}
+                  </KbdGroup>
+                </dt>
+                <dd className="text-muted-foreground">{item.label}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </section>
+
+      <footer className="mt-auto pt-10 text-xs text-muted-foreground">
+        First pass. Each version keeps its own state in this browser and survives
+        a refresh. The backup chip is a placeholder — nothing is sent anywhere.
+      </footer>
     </div>
   );
 }
