@@ -1,5 +1,7 @@
-// Shared meet logic for both /a and /b. Pure functions over MeetState; the
-// routes differ only in how they present this, never in what it means.
+// Shared meet logic. Pure functions over MeetState — no fetching, no storage,
+// no React. The database holds the facts; every derived number a scorekeeper
+// reads is computed here, once, so a rule like "a tie goes to the lower
+// bodyweight" cannot drift between the laptop and the projection screen.
 
 export const LIFTS = ["squat", "bench", "deadlift"] as const;
 export type LiftKey = (typeof LIFTS)[number];
@@ -20,15 +22,49 @@ export type AttemptResult = "good" | "no" | null;
 export type AttemptIndex = 0 | 1 | 2;
 
 export type Attempt = {
+  /** attempts.id — what a write will PATCH once the outbox exists. */
+  id: string;
   weight: number | null;
   result: AttemptResult;
+};
+
+export type DivisionRef = {
+  id: string;
+  code: string;
+  label: string;
+  sex: string;
+  /** Null means superheavyweight — no upper bound. */
+  weightClassMax: number | null;
+  ageCategory: string;
+  orderIndex: number;
+};
+
+/**
+ * "W148", or "M242+" for a superheavyweight class.
+ *
+ * The column stores sex as f/m, but weight classes have always been written
+ * W/M on a scoresheet, so the letter is translated rather than upper-cased.
+ */
+export const weightClass = (d: DivisionRef): string => {
+  const letter = d.sex === "f" ? "W" : "M";
+  return d.weightClassMax === null
+    ? `${letter}SHW`
+    : `${letter}${d.weightClassMax}`;
 };
 
 export type Lifter = {
   id: string;
   name: string;
-  bw: number;
-  division: string;
+  /** Null until weigh-in. */
+  bw: number | null;
+  /**
+   * Every division this lifter places in: Open always, plus an age band when
+   * one applies. Ids rather than objects, so a division's label lives in one
+   * place on the state and cannot go stale per lifter.
+   */
+  divisionIds: string[];
+  /** The one the rail shows. Defaults to Open, stored per entry. */
+  primaryDivisionId: string | null;
   lifts: Record<LiftKey, Attempt[]>;
 };
 
@@ -41,68 +77,49 @@ export type LogEntry = {
 };
 
 export type MeetState = {
+  meetId: string;
   meetName: string;
   flight: string;
   currentLift: LiftKey;
+  divisions: DivisionRef[];
   lifters: Lifter[];
   history: LogEntry[];
   backedUpAt: string | null;
 };
 
 /* -------------------------------------------------------------------------- */
-/* Seed                                                                       */
+/* Divisions                                                                  */
 /* -------------------------------------------------------------------------- */
 
-type SeedAttempt = [number | null, AttemptResult];
-type SeedLifter = {
-  name: string;
-  bw: number;
-  division: string;
-  squat: [SeedAttempt, SeedAttempt, SeedAttempt];
-};
+export const divisionById = (
+  state: MeetState,
+  id: string | null,
+): DivisionRef | null =>
+  id ? (state.divisions.find((d) => d.id === id) ?? null) : null;
 
-// Patched from the handoff so the stated narrative and the ordering rule agree:
-// Alex missed the repeat at 185 and has not declared a third, Lena has not
-// declared a third, and Priya jumps to 240 after missing 230. That puts Dana on
-// the platform at 225 with Maya's 235 next, exactly as the acceptance describes.
-const SEED: SeedLifter[] = [
-  { name: "Priya Nair", bw: 143.8, division: "W148", squat: [[215, "good"], [230, "no"], [240, null]] },
-  { name: "Alex Wu", bw: 162.4, division: "W165", squat: [[185, "no"], [185, "no"], [null, null]] },
-  { name: "Dana Reyes", bw: 146.2, division: "W148", squat: [[205, "good"], [225, null], [null, null]] },
-  { name: "Maya Kim", bw: 158.9, division: "W165", squat: [[235, null], [null, null], [null, null]] },
-  { name: "Jorge Pena", bw: 189.3, division: "M198", squat: [[315, "good"], [345, null], [null, null]] },
-  { name: "Sam Torres", bw: 214.6, division: "M220", squat: [[365, null], [null, null], [null, null]] },
-  { name: "Lena Brooks", bw: 121.7, division: "W123", squat: [[135, "good"], [150, "good"], [null, null]] },
-  { name: "Omar Diaz", bw: 218.9, division: "M242", squat: [[405, "good"], [425, null], [null, null]] },
-];
+/** The division the rail and the grid's division column show. */
+export const primaryDivision = (state: MeetState, lifter: Lifter) =>
+  divisionById(state, lifter.primaryDivisionId);
 
-const emptyLift = (): Attempt[] => [
-  { weight: null, result: null },
-  { weight: null, result: null },
-  { weight: null, result: null },
-];
+/** Every division a lifter places in, in award order. */
+export const divisionsOf = (state: MeetState, lifter: Lifter): DivisionRef[] =>
+  lifter.divisionIds
+    .map((id) => divisionById(state, id))
+    .filter((d): d is DivisionRef => d !== null)
+    .sort((a, b) => a.orderIndex - b.orderIndex);
 
-const slug = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, "-");
-
-export function seedState(): MeetState {
-  return {
-    meetName: "Origin Winter Open",
-    flight: "Flight A",
-    currentLift: "squat",
-    backedUpAt: null,
-    history: [],
-    lifters: SEED.map((s) => ({
-      id: slug(s.name),
-      name: s.name,
-      bw: s.bw,
-      division: s.division,
-      lifts: {
-        squat: s.squat.map(([weight, result]) => ({ weight, result })),
-        bench: emptyLift(),
-        deadlift: emptyLift(),
-      },
-    })),
-  };
+/**
+ * What the grid's narrow division column shows: the lifter's weight class, plus
+ * a count when they place in more than one division. Every division a lifter is
+ * in shares the same weight class, so the class is the stable part and the
+ * count is what says "there is a second board for this person".
+ */
+export function divisionLabel(state: MeetState, lifter: Lifter): string {
+  const primary = primaryDivision(state, lifter);
+  if (!primary) return "—";
+  const extra = lifter.divisionIds.length - 1;
+  const cls = weightClass(primary);
+  return extra > 0 ? `${cls} +${extra}` : cls;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -118,6 +135,9 @@ export type QueueItem = {
 
 export const isPending = (a: Attempt) => a.result === null;
 export const isDeclared = (a: Attempt) => a.weight !== null;
+
+/** Lifters with no bodyweight sort last on a tie rather than first. */
+const bwOrder = (l: Lifter) => l.bw ?? Number.POSITIVE_INFINITY;
 
 /**
  * Every pending attempt in the current lift that has a declared weight, lightest
@@ -145,7 +165,7 @@ export function getQueue(state: MeetState): QueueItem[] {
     (a, b) =>
       a.weight - b.weight ||
       a.attempt - b.attempt ||
-      a.lifter.bw - b.lifter.bw,
+      bwOrder(a.lifter) - bwOrder(b.lifter),
   );
 }
 
@@ -156,8 +176,7 @@ export const getUpNext = (state: MeetState): QueueItem | null =>
   getQueue(state)[1] ?? null;
 
 /**
- * A lifter's next unresolved attempt in a lift, declared or not. This is what the
- * ledger's keyboard actions operate on for whichever row is active.
+ * A lifter's next unresolved attempt in a lift, declared or not.
  */
 export function nextPendingIndex(
   lifter: Lifter,
@@ -208,11 +227,19 @@ export type Standing = {
   total: number | null;
 };
 
-/** Lifters in one division, ranked by total. Tie goes to the lower bodyweight. */
-export function standingsFor(state: MeetState, division: string): Standing[] {
+/**
+ * Lifters in one division, ranked by total. Tie goes to the lower bodyweight.
+ *
+ * Takes a division id rather than a code because a lifter belongs to several:
+ * the same total places second in Open and first in Masters 1, since the field
+ * is different. Ranking is per division, never per lifter.
+ */
+export function standingsFor(state: MeetState, divisionId: string): Standing[] {
   return state.lifters
-    .filter((l) => l.division === division)
-    .sort((a, b) => (totalFor(b) ?? 0) - (totalFor(a) ?? 0) || a.bw - b.bw)
+    .filter((l) => l.divisionIds.includes(divisionId))
+    .sort(
+      (a, b) => (totalFor(b) ?? 0) - (totalFor(a) ?? 0) || bwOrder(a) - bwOrder(b),
+    )
     .map((lifter, i) => ({ rank: i + 1, lifter, total: totalFor(lifter) }));
 }
 
@@ -285,7 +312,8 @@ export function setWeight(
   const target = lifter.lifts[lift][attempt];
   if (!target || !isPending(target)) return state;
 
-  target.weight = weight !== null && Number.isFinite(weight) && weight > 0 ? weight : null;
+  target.weight =
+    weight !== null && Number.isFinite(weight) && weight > 0 ? weight : null;
   return next;
 }
 
@@ -305,6 +333,9 @@ export function formatClock(iso: string | null): string {
 }
 
 export const formatWeight = (w: number | null) => (w === null ? "—" : String(w));
+
+export const formatBw = (bw: number | null) =>
+  bw === null ? "—" : bw.toFixed(1);
 
 export const attemptLabel = (lift: LiftKey, attempt: number) =>
   `${LIFT_LABEL[lift]} ${attempt + 1}`;

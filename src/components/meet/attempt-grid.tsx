@@ -26,6 +26,7 @@ import {
   type AttemptResult,
   type LiftKey,
   LIFT_SHORT,
+  formatBw,
   formatWeight,
 } from "@/lib/meet";
 
@@ -42,7 +43,7 @@ export type AttemptVM = {
 export type RowVM = {
   id: string;
   name: string;
-  bw: number;
+  bw: number | null;
   division: string;
   attempts: AttemptVM[];
   best: number | null;
@@ -122,7 +123,7 @@ export function AttemptGrid({
         header: "BW",
         cell: ({ row }) => (
           <span className="tabular-nums text-muted-foreground">
-            {row.original.bw.toFixed(1)}
+            {formatBw(row.original.bw)}
           </span>
         ),
       }),

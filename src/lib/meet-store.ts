@@ -1,71 +1,70 @@
-import { type MeetState, seedState } from "@/lib/meet";
-import { readMeet, writeMeet, type RouteKey } from "@/lib/storage";
+import type { MeetState } from "@/lib/meet";
 
 /**
- * Each route's meet lives in a small external store rather than component state.
- * That lets the server and the hydrating client agree on the seed while the
- * browser's saved session takes over immediately afterwards, with no effect
- * writing state back into React.
+ * The meet lives in a small external store rather than component state, so the
+ * grid, the rail and the footer all read one value and re-render together.
+ *
+ * The server renders from Postgres and hands that state down as a prop; the
+ * store adopts it on first render, which is what keeps hydration honest — the
+ * client's first snapshot is byte-identical to the server's.
+ *
+ * Phase 3 is the read path, so `updateMeet` only touches memory: an edit is
+ * visible immediately and is gone on refresh. Phase 4 adds the outbox at the
+ * marked seam, and that is what makes a write durable.
  */
-
-// Stable identity, deterministic content: what the server renders, and what the
-// client renders on its very first pass so hydration matches.
-const SERVER_SNAPSHOT = seedState();
 
 type Store = {
   state: MeetState;
   listeners: Set<() => void>;
 };
 
-const stores = new Map<RouteKey, Store>();
+let store: Store | null = null;
 
-/** The backup chip is wall-clock, so it is only ever stamped in the browser. */
-function stamp(state: MeetState): MeetState {
-  if (state.backedUpAt || typeof window === "undefined") return state;
-  return { ...state, backedUpAt: new Date().toISOString() };
-}
-
-function store(route: RouteKey): Store {
-  let existing = stores.get(route);
-  if (!existing) {
-    existing = {
-      state: stamp(readMeet(route) ?? seedState()),
-      listeners: new Set(),
-    };
-    stores.set(route, existing);
+/** Idempotent. Later renders read what the first one established. */
+export function ensureMeetStore(initial: MeetState): Store {
+  if (!store) {
+    store = { state: initial, listeners: new Set() };
   }
-  return existing;
+  return store;
 }
+
+const current = (): Store => {
+  if (!store) {
+    throw new Error(
+      "The meet store was read before it was initialised. Render through " +
+        "useMeet(initialState) so the server's state seeds it.",
+    );
+  }
+  return store;
+};
 
 const notify = (s: Store) => s.listeners.forEach((cb) => cb());
 
-export const getMeetSnapshot = (route: RouteKey) => store(route).state;
+export const getMeetSnapshot = (): MeetState => current().state;
 
-export const getMeetServerSnapshot = () => SERVER_SNAPSHOT;
-
-export function subscribeMeet(route: RouteKey, cb: () => void) {
-  const s = store(route);
+export function subscribeMeet(cb: () => void) {
+  const s = current();
   s.listeners.add(cb);
   return () => {
     s.listeners.delete(cb);
   };
 }
 
-export function updateMeet(
-  route: RouteKey,
-  fn: (current: MeetState) => MeetState,
-) {
-  const s = store(route);
+export function updateMeet(fn: (currentState: MeetState) => MeetState) {
+  const s = current();
   const next = fn(s.state);
   if (next === s.state) return;
+
   s.state = next;
-  writeMeet(route, next);
+  // ── Phase 4 seam: enqueue(mutation) goes here, before notify. Applying
+  //    first and queueing second is what keeps the network off the path
+  //    between a tap and the pixels changing.
   notify(s);
 }
 
-export function resetMeet(route: RouteKey) {
-  const s = store(route);
-  s.state = stamp(seedState());
-  writeMeet(route, s.state);
+/** Adopt a freshly loaded meet, discarding anything local. */
+export function replaceMeet(next: MeetState) {
+  const s = current();
+  s.state = next;
   notify(s);
 }
