@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Origin Competition Manager",
   description:
-    "Attempt logging for powerlifting meets at Origin Strength & Conditioning. Two approaches, under test.",
+    "Attempt logging for powerlifting meets at Origin Strength & Conditioning.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

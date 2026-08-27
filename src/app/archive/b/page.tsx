@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMeet } from "@/hooks/use-meet";
-import { LedgerTable, type LedgerRow } from "@/components/meet/ledger-table";
-import { LifterPane, PlatformPane } from "@/components/meet/detail-pane";
-import { CommandBar } from "@/components/meet/command-bar";
-import { MeetHeader } from "@/components/meet/shared";
+import { useMeet } from "@/archive/hooks/use-meet";
+import { LedgerTable, type LedgerRow } from "@/archive/components/meet/ledger-table";
+import { LifterPane, PlatformPane } from "@/archive/components/meet/detail-pane";
+import { CommandBar } from "@/archive/components/meet/command-bar";
+import { MeetHeader } from "@/archive/components/meet/shared";
 import {
   type AttemptIndex,
   type MeetState,
@@ -18,7 +18,7 @@ import {
   setWeight,
   totalFor,
   undo,
-} from "@/lib/meet";
+} from "@/archive/lib/meet";
 
 export default function LedgerPage() {
   const { state, update, reset } = useMeet("b");

@@ -2,21 +2,21 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Trophy } from "lucide-react";
-import { useMeet } from "@/hooks/use-meet";
+import { useMeet } from "@/archive/hooks/use-meet";
 import {
   AttemptGrid,
   type RowVM,
-} from "@/components/meet/attempt-grid";
+} from "@/archive/components/meet/attempt-grid";
 import {
   CellActions,
   type Anchor,
-} from "@/components/meet/cell-actions";
+} from "@/archive/components/meet/cell-actions";
 import {
   GoodLiftButton,
   MeetFooter,
   MeetHeader,
   NoLiftButton,
-} from "@/components/meet/shared";
+} from "@/archive/components/meet/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
@@ -32,7 +32,7 @@ import {
   setWeight,
   standingsFor,
   undo,
-} from "@/lib/meet";
+} from "@/archive/lib/meet";
 
 type Selection = {
   lifterId: string;

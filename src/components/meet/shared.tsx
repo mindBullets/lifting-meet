@@ -69,11 +69,9 @@ export function BackupChip({ at }: { at: string | null }) {
 
 export function MeetHeader({
   state,
-  version,
   className,
 }: {
   state: MeetState;
-  version: "A" | "B";
   className?: string;
 }) {
   return (
@@ -98,9 +96,6 @@ export function MeetHeader({
 
       <div className="ml-auto flex items-center gap-2">
         <BackupChip at={state.backedUpAt} />
-        <span className="rounded-full border border-border px-2.5 py-1 text-xs font-medium">
-          Version {version}
-        </span>
       </div>
     </header>
   );
@@ -181,8 +176,12 @@ export function MeetFooter({
 }) {
   return (
     <footer className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
-      <Link href="/" className="hover:text-foreground hover:underline">
-        ← Hub
+      <Link
+        href="/archive"
+        className="hover:text-foreground hover:underline"
+        title="The two prototypes tested in research. Frozen, local to this browser."
+      >
+        Archived versions
       </Link>
       <Button
         variant="ghost"
