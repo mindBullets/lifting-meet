@@ -1,4 +1,4 @@
-import { supabaseClient } from "@/lib/supabase";
+import { supabaseServer } from "@/lib/supabase";
 import {
   LIFTS,
   type Attempt,
@@ -179,7 +179,7 @@ export class MeetLoadError extends Error {}
  * projection screen will use.
  */
 export async function loadLiveMeet(): Promise<MeetState> {
-  const { data, error } = await supabaseClient()
+  const { data, error } = await supabaseServer()
     .from("meets")
     .select(SELECT)
     .in("status", ["live", "complete"])

@@ -1,17 +1,18 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * One anon-key client, used from the server and the browser alike.
+ * Two clients, because they answer to different people.
  *
- * The anon key is public by design — it ships in the bundle. What it can reach
- * is decided by row level security, not by keeping the key secret: a live meet
- * is readable by anyone, and every write is gated on meet_staff. That is why
- * the spectator screen needs no account.
+ * The server reads as `anon`: a live meet is public, which is exactly what lets
+ * the projection screen work with no account. The browser client carries the
+ * scorekeeper's session, and every write goes through it — the anon role can
+ * read the meet and change nothing.
  *
- * Built lazily rather than at module scope so a missing variable surfaces as a
- * clear error at request time instead of failing the production build.
+ * The anon key is public by design; it ships in the bundle. Row level security,
+ * not secrecy, is what decides who may write.
  */
-export function supabaseClient() {
+
+function config() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -22,10 +23,34 @@ export function supabaseClient() {
         "project for every environment you deploy to.",
     );
   }
+  return { url, anonKey };
+}
 
+/** Read-only, sessionless. Used by the server component that renders the meet. */
+export function supabaseServer(): SupabaseClient {
+  const { url, anonKey } = config();
   return createClient(url, anonKey, {
-    // No sign-in yet. When staff auth lands this becomes a per-request client
-    // so a scorekeeper's session, not the anon role, carries the write.
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+let browserClient: SupabaseClient | null = null;
+
+/**
+ * One instance for the tab's lifetime, so the session, the token refresh timer
+ * and the realtime socket are not duplicated on every render.
+ */
+export function supabaseBrowser(): SupabaseClient {
+  if (browserClient) return browserClient;
+  const { url, anonKey } = config();
+  browserClient = createClient(url, anonKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      // The magic link comes back with the session in the URL fragment; this is
+      // what picks it up without a dedicated callback route.
+      detectSessionInUrl: true,
+    },
+  });
+  return browserClient;
 }

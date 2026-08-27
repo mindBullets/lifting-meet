@@ -5,6 +5,7 @@ import { Trophy } from "lucide-react";
 import { useMeet } from "@/hooks/use-meet";
 import { AttemptGrid, type RowVM } from "@/components/meet/attempt-grid";
 import { CellActions, type Anchor } from "@/components/meet/cell-actions";
+import { StaffBar } from "@/components/meet/staff-bar";
 import {
   GoodLiftButton,
   MeetFooter,
@@ -26,10 +27,7 @@ import {
   getUpNow,
   isUpNow,
   lastLogged,
-  logResult,
-  setWeight,
   standingsFor,
-  undo,
 } from "@/lib/meet";
 
 type Selection = {
@@ -45,7 +43,8 @@ const RailTitle = ({ children }: { children: React.ReactNode }) => (
 );
 
 export function CommandCenter({ initialState }: { initialState: MeetState }) {
-  const { state, update, reload } = useMeet(initialState);
+  const { state, outbox, log, changeWeight, undoLast, reload } =
+    useMeet(initialState);
   const [selection, setSelection] = useState<Selection>(null);
   // Which of the up-now lifter's divisions the rail is showing. Held loosely:
   // when the platform moves to someone else the override stops matching and the
@@ -89,20 +88,20 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
     [],
   );
 
-  const log = useCallback(
+  const logAt = useCallback(
     (lifterId: string, index: AttemptIndex, result: "good" | "no") => {
-      update((s) => logResult(s, lifterId, lift, index, result));
+      log(lifterId, lift, index, result);
       setSelection(null);
     },
-    [update, lift],
+    [log, lift],
   );
 
-  const changeWeight = useCallback(
+  const weightAt = useCallback(
     (lifterId: string, index: AttemptIndex, weight: number | null) => {
-      update((s) => setWeight(s, lifterId, lift, index, weight));
+      changeWeight(lifterId, lift, index, weight);
       setSelection(null);
     },
-    [update, lift],
+    [changeWeight, lift],
   );
 
   const selectedLifter = selection
@@ -131,7 +130,11 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
 
   return (
     <div className="flex flex-1 flex-col bg-background">
-      <MeetHeader state={state} />
+      <MeetHeader
+        state={state}
+        outbox={outbox}
+        right={<StaffBar meetId={state.meetId} />}
+      />
 
       <div className="flex flex-1 flex-col gap-4 p-4 xl:flex-row">
         <main className="min-w-0 flex-1">
@@ -169,10 +172,12 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                   </p>
                   <div className="flex gap-2">
                     <GoodLiftButton
-                      onClick={() => log(upNow.lifter.id, upNow.attempt, "good")}
+                      onClick={() =>
+                        logAt(upNow.lifter.id, upNow.attempt, "good")
+                      }
                     />
                     <NoLiftButton
-                      onClick={() => log(upNow.lifter.id, upNow.attempt, "no")}
+                      onClick={() => logAt(upNow.lifter.id, upNow.attempt, "no")}
                     />
                   </div>
                 </>
@@ -284,7 +289,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
 
       <MeetFooter
         onReset={reload}
-        onUndo={() => update((s) => undo(s))}
+        onUndo={undoLast}
         undoLabel={undoLabel}
       />
 
@@ -296,9 +301,9 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           subtitle={`${attemptLabel(lift, selection.index)} · ${
             selectedLifter ? divisionLabel(state, selectedLifter) : ""
           }`}
-          onLog={(result) => log(selection.lifterId, selection.index, result)}
+          onLog={(result) => logAt(selection.lifterId, selection.index, result)}
           onWeight={(weight) =>
-            changeWeight(selection.lifterId, selection.index, weight)
+            weightAt(selection.lifterId, selection.index, weight)
           }
           onClose={closeSelection}
         />

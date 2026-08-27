@@ -1,0 +1,272 @@
+"use client";
+
+import { supabaseBrowser } from "@/lib/supabase";
+
+/**
+ * A durable queue between the scorekeeper's thumb and the network.
+ *
+ * The brief's worst outcome is the tool dying mid-meet and staff going back to
+ * Excel. Adding a database adds a new way for that to happen — the gym's wifi —
+ * so the network sits off the path between a tap and the pixels changing. A
+ * mutation is applied to local state immediately and queued here; the flusher
+ * is the only thing that ever waits.
+ *
+ * Every item carries a client-generated id. When a request times out you cannot
+ * know whether it landed, and a blind retry would log a lift twice; the id is
+ * unique in meet_events, so the second delivery is recognised and ignored.
+ */
+
+export type Mutation =
+  | { kind: "log_result"; attemptId: string; result: "good" | "no" }
+  | { kind: "undo_result"; attemptId: string }
+  | { kind: "set_weight"; attemptId: string; weight: number | null };
+
+export type OutboxItem = {
+  id: string;
+  mutation: Mutation;
+  queuedAt: string;
+  tries: number;
+  lastError: string | null;
+};
+
+export type OutboxStatus = {
+  pending: number;
+  sending: boolean;
+  /** Set when the queue is stuck: the head keeps failing for the same reason. */
+  blockedReason: string | null;
+  lastSyncedAt: string | null;
+};
+
+const KEY = "origin-meet:outbox";
+const MAX_TRIES = 5;
+
+/* -------------------------------------------------------------------------- */
+/* Durable storage                                                            */
+/* -------------------------------------------------------------------------- */
+
+function read(): OutboxItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    const parsed = raw ? (JSON.parse(raw) as OutboxItem[]) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function write(items: OutboxItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(items));
+  } catch {
+    // A full store must never take the meet down. The queue degrades to
+    // in-memory, which is still better than blocking the platform.
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Observable status                                                          */
+/* -------------------------------------------------------------------------- */
+
+let items: OutboxItem[] = [];
+let sending = false;
+let blockedReason: string | null = null;
+let lastSyncedAt: string | null = null;
+let loaded = false;
+
+let status: OutboxStatus = {
+  pending: 0,
+  sending: false,
+  blockedReason: null,
+  lastSyncedAt: null,
+};
+
+const listeners = new Set<() => void>();
+
+function publish() {
+  // useSyncExternalStore compares by identity, so a new object only appears
+  // when something actually changed.
+  const next: OutboxStatus = {
+    pending: items.length,
+    sending,
+    blockedReason,
+    lastSyncedAt,
+  };
+  if (
+    next.pending === status.pending &&
+    next.sending === status.sending &&
+    next.blockedReason === status.blockedReason &&
+    next.lastSyncedAt === status.lastSyncedAt
+  ) {
+    return;
+  }
+  status = next;
+  listeners.forEach((cb) => cb());
+}
+
+function ensureLoaded() {
+  if (loaded || typeof window === "undefined") return;
+  loaded = true;
+  items = read();
+  publish();
+}
+
+export function subscribeOutbox(cb: () => void) {
+  ensureLoaded();
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+export const getOutboxStatus = (): OutboxStatus => status;
+
+const SERVER_STATUS: OutboxStatus = {
+  pending: 0,
+  sending: false,
+  blockedReason: null,
+  lastSyncedAt: null,
+};
+export const getOutboxServerStatus = (): OutboxStatus => SERVER_STATUS;
+
+/* -------------------------------------------------------------------------- */
+/* Queue                                                                      */
+/* -------------------------------------------------------------------------- */
+
+const newId = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+export function enqueue(mutation: Mutation) {
+  ensureLoaded();
+  items = [
+    ...items,
+    {
+      id: newId(),
+      mutation,
+      queuedAt: new Date().toISOString(),
+      tries: 0,
+      lastError: null,
+    },
+  ];
+  write(items);
+  publish();
+  void flush();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Flush                                                                      */
+/* -------------------------------------------------------------------------- */
+
+type SendOutcome = "sent" | "retry" | "drop";
+
+async function send(item: OutboxItem): Promise<{ outcome: SendOutcome; error?: string }> {
+  const m = item.mutation;
+  const { error } = await supabaseBrowser().rpc("apply_mutation", {
+    p_kind: m.kind,
+    p_attempt_id: m.attemptId,
+    p_client_mutation_id: item.id,
+    p_weight: m.kind === "set_weight" ? m.weight : null,
+    p_result: m.kind === "log_result" ? m.result : null,
+  });
+
+  if (!error) return { outcome: "sent" };
+
+  // Postgres told us why. A rule violation will never succeed on a retry, so
+  // holding it in the queue would block every later attempt behind it forever.
+  const permanent =
+    error.code === "42501" || // insufficient_privilege — not signed in as staff
+    error.code === "22023" || // invalid_parameter_value
+    error.code === "P0002"; // no_data_found
+
+  return { outcome: permanent ? "drop" : "retry", error: error.message };
+}
+
+export async function flush(): Promise<void> {
+  ensureLoaded();
+  if (sending || items.length === 0) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
+  sending = true;
+  blockedReason = null;
+  publish();
+
+  try {
+    // Strictly in order. Two edits to the same attempt must land in the order
+    // the scorekeeper made them, so one in-flight request at a time.
+    while (items.length > 0) {
+      const head = items[0];
+      const { outcome, error } = await send(head);
+
+      if (outcome === "sent") {
+        items = items.slice(1);
+        lastSyncedAt = new Date().toISOString();
+        write(items);
+        publish();
+        continue;
+      }
+
+      if (outcome === "drop") {
+        items = items.slice(1);
+        blockedReason = error ?? "The database rejected a change.";
+        write(items);
+        publish();
+        continue;
+      }
+
+      const tries = head.tries + 1;
+      if (tries >= MAX_TRIES) {
+        blockedReason =
+          `Could not save after ${MAX_TRIES} tries: ${error ?? "unknown error"}`;
+        items = [{ ...head, tries, lastError: error ?? null }, ...items.slice(1)];
+        write(items);
+        publish();
+        return;
+      }
+
+      items = [{ ...head, tries, lastError: error ?? null }, ...items.slice(1)];
+      write(items);
+      publish();
+      return; // back off; a reconnect or the next mutation will try again
+    }
+  } finally {
+    sending = false;
+    publish();
+  }
+}
+
+/** Retry a queue that gave up, at the scorekeeper's request. */
+export function retryOutbox() {
+  ensureLoaded();
+  items = items.map((i) => ({ ...i, tries: 0 }));
+  blockedReason = null;
+  write(items);
+  publish();
+  void flush();
+}
+
+/** Abandon queued work. Only ever offered behind an explicit confirmation. */
+export function clearOutbox() {
+  items = [];
+  blockedReason = null;
+  write(items);
+  publish();
+}
+
+/** Retry whenever the browser says the network is back. */
+export function startOutboxAutoFlush(): () => void {
+  if (typeof window === "undefined") return () => {};
+  ensureLoaded();
+  const onOnline = () => void flush();
+  window.addEventListener("online", onOnline);
+  window.addEventListener("focus", onOnline);
+  const timer = window.setInterval(() => void flush(), 15_000);
+  void flush();
+  return () => {
+    window.removeEventListener("online", onOnline);
+    window.removeEventListener("focus", onOnline);
+    window.clearInterval(timer);
+  };
+}

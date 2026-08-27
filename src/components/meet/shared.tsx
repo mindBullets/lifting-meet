@@ -1,9 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { Check, CloudCheck, RotateCcw, Undo2, X } from "lucide-react";
+import {
+  Check,
+  CloudAlert,
+  CloudCheck,
+  CloudUpload,
+  RotateCcw,
+  Undo2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { OutboxStatus } from "@/lib/outbox";
 import {
   type AttemptResult,
   type MeetState,
@@ -55,23 +64,61 @@ export const resultWord = (result: AttemptResult) =>
 /* Header                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function BackupChip({ at }: { at: string | null }) {
+/**
+ * What the queue is doing, in the one place a scorekeeper already looks.
+ *
+ * This replaces the first pass's decorative "Backed up" chip. It now reports a
+ * real state, which matters most when it is bad: work sitting unsent is exactly
+ * the thing that must not look like work saved.
+ */
+export function SyncChip({ outbox }: { outbox: OutboxStatus }) {
+  if (outbox.blockedReason) {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border border-no-border bg-no-soft px-2.5 py-1 text-xs font-medium text-no"
+        title={outbox.blockedReason}
+        role="status"
+      >
+        <CloudAlert className="size-3.5" aria-hidden />
+        Not saving
+      </span>
+    );
+  }
+
+  if (outbox.pending > 0) {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border border-platform-border bg-platform-soft px-2.5 py-1 text-xs font-medium"
+        title="Changes are queued on this device and will send when the connection returns."
+        role="status"
+      >
+        <CloudUpload className="size-3.5" aria-hidden />
+        {outbox.pending} unsaved
+      </span>
+    );
+  }
+
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground"
-      title="Placeholder in this first pass. No backup actually runs."
+      title="Every change so far is in the database."
+      role="status"
     >
       <CloudCheck className="size-3.5" aria-hidden />
-      Backed up · {formatClock(at)}
+      Saved · {formatClock(outbox.lastSyncedAt)}
     </span>
   );
 }
 
 export function MeetHeader({
   state,
+  outbox,
+  right,
   className,
 }: {
   state: MeetState;
+  outbox: OutboxStatus;
+  right?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -95,7 +142,8 @@ export function MeetHeader({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <BackupChip at={state.backedUpAt} />
+        {right}
+        <SyncChip outbox={outbox} />
       </div>
     </header>
   );
