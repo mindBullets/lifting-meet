@@ -80,6 +80,7 @@ export type MeetState = {
   meetId: string;
   meetName: string;
   flight: string;
+  flightId: string | null;
   currentLift: LiftKey;
   divisions: DivisionRef[];
   lifters: Lifter[];

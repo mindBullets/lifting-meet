@@ -159,6 +159,7 @@ function toState(row: MeetRow): MeetState {
     meetId: row.id,
     meetName: row.name,
     flight: flight?.name ?? "—",
+    flightId: flight?.id ?? null,
     currentLift: row.current_lift,
     divisions,
     lifters,
