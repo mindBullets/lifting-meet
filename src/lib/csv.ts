@@ -143,5 +143,13 @@ export function parseSignUpSheet(text: string): ImportRow[] {
   });
 }
 
-/** A row can be imported when it has the two things an entry cannot exist without. */
-export const isImportable = (r: ImportRow) => Boolean(r.name && r.sex);
+/** A row that carries the two things an entry cannot exist without. */
+export type UsableRow = ImportRow & { sex: "f" | "m" };
+
+/**
+ * A type predicate rather than a plain boolean, so the importer's call is
+ * type-checked against the schema instead of asserting past it. Filtering a
+ * list is exactly where TypeScript otherwise loses what the filter proved.
+ */
+export const isImportable = (r: ImportRow): r is UsableRow =>
+  Boolean(r.name && r.sex);

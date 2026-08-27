@@ -1,4 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
+
+// Generated from the live schema by `supabase gen types typescript`. Typing the
+// clients with it means a renamed column or a wrong RPC argument is a build
+// error rather than a 404 discovered mid-meet.
+export type Db = SupabaseClient<Database>;
 
 /**
  * Two clients, because they answer to different people.
@@ -27,23 +33,23 @@ function config() {
 }
 
 /** Read-only, sessionless. Used by the server component that renders the meet. */
-export function supabaseServer(): SupabaseClient {
+export function supabaseServer(): Db {
   const { url, anonKey } = config();
-  return createClient(url, anonKey, {
+  return createClient<Database>(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
 
-let browserClient: SupabaseClient | null = null;
+let browserClient: Db | null = null;
 
 /**
  * One instance for the tab's lifetime, so the session, the token refresh timer
  * and the realtime socket are not duplicated on every render.
  */
-export function supabaseBrowser(): SupabaseClient {
+export function supabaseBrowser(): Db {
   if (browserClient) return browserClient;
   const { url, anonKey } = config();
-  browserClient = createClient(url, anonKey, {
+  browserClient = createClient<Database>(url, anonKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,

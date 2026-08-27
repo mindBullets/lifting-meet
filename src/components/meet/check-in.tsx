@@ -63,8 +63,9 @@ export function CheckIn({
         p_flight_id: flightId,
         p_name: r.name,
         p_sex: r.sex,
-        p_birth_date: r.birthDate,
-        p_lot: r.lot,
+        // Optional in SQL, so absent rather than explicitly null.
+        p_birth_date: r.birthDate ?? undefined,
+        p_lot: r.lot ?? undefined,
       });
       if (error) messages.push(`Line ${r.line}, ${r.name}: ${error.message}`);
       else if ((data as { created?: boolean })?.created) created++;
@@ -85,7 +86,11 @@ export function CheckIn({
 
     const { error } = await supabaseBrowser().rpc("set_bodyweight", {
       p_entry_id: entryId,
-      p_bodyweight: bw,
+      // Clearing a weight is a real action — someone withdrawn before the scale,
+      // or a reading typed against the wrong lifter. The function accepts null
+      // and unassigns their divisions; the generated types just do not model
+      // nullability of arguments, so this asserts what the SQL already allows.
+      p_bodyweight: bw as number,
     });
     if (error) {
       setLog([`Could not save that weight: ${error.message}`]);

@@ -168,8 +168,10 @@ async function send(item: OutboxItem): Promise<{ outcome: SendOutcome; error?: s
     p_kind: m.kind,
     p_attempt_id: m.attemptId,
     p_client_mutation_id: item.id,
-    p_weight: m.kind === "set_weight" ? m.weight : null,
-    p_result: m.kind === "log_result" ? m.result : null,
+    // Both have SQL defaults, so they are omitted rather than sent as null.
+    // A cleared weight is the one case null is the actual value.
+    ...(m.kind === "set_weight" ? { p_weight: m.weight ?? undefined } : {}),
+    ...(m.kind === "log_result" ? { p_result: m.result } : {}),
   });
 
   if (!error) return { outcome: "sent" };
