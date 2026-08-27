@@ -225,6 +225,14 @@ export function MeetFooter({
   return (
     <footer className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
       <Link
+        href="/live"
+        target="_blank"
+        className="hover:text-foreground hover:underline"
+        title="Opens the spectator board in a new tab, for the projector."
+      >
+        Projection screen ↗
+      </Link>
+      <Link
         href="/archive"
         className="hover:text-foreground hover:underline"
         title="The two prototypes tested in research. Frozen, local to this browser."

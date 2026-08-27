@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   type AttemptIndex,
@@ -18,6 +18,7 @@ import {
   subscribeMeet,
   updateMeet,
 } from "@/lib/meet-store";
+import { type ConnectionState, subscribeToMeet } from "@/lib/realtime";
 import {
   enqueue,
   getOutboxServerStatus,
@@ -53,6 +54,15 @@ export function useMeet(initialState: MeetState) {
   );
 
   useEffect(() => startOutboxAutoFlush(), []);
+
+  // Anything another screen changes lands here without a refresh. Own echoes
+  // are ignored while they are still queued, so a live update can never undo
+  // the tap that is still on its way to the server.
+  const [connection, setConnection] = useState<ConnectionState>("connecting");
+  useEffect(
+    () => subscribeToMeet(initialState.meetId, setConnection),
+    [initialState.meetId],
+  );
 
   const attemptAt = useCallback(
     (lifterId: string, lift: LiftKey, index: AttemptIndex) =>
@@ -111,5 +121,5 @@ export function useMeet(initialState: MeetState) {
     router.refresh();
   }, [initialState, router]);
 
-  return { state, outbox, log, changeWeight, undoLast, reload };
+  return { state, outbox, connection, log, changeWeight, undoLast, reload };
 }

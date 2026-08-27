@@ -317,6 +317,40 @@ export function setWeight(
   return next;
 }
 
+/**
+ * Fold a row the server sent us into local state, addressed by attempt id.
+ *
+ * Idempotent on purpose: our own writes come back to us over the same channel,
+ * and applying a change we already made has to be a no-op. Returning the exact
+ * same object when nothing differs also keeps React from re-rendering the grid
+ * on every echo.
+ */
+export function applyRemoteAttempt(
+  state: MeetState,
+  attemptId: string,
+  weight: number | null,
+  result: AttemptResult,
+): MeetState {
+  for (const lifter of state.lifters) {
+    for (const lift of LIFTS) {
+      const index = lifter.lifts[lift].findIndex((a) => a.id === attemptId);
+      if (index === -1) continue;
+
+      const current = lifter.lifts[lift][index];
+      if (current.weight === weight && current.result === result) return state;
+
+      const next = clone(state);
+      const target = next.lifters.find((l) => l.id === lifter.id)!.lifts[lift][
+        index
+      ];
+      target.weight = weight;
+      target.result = result;
+      return next;
+    }
+  }
+  return state;
+}
+
 /** The entry undo would reverse next, for labelling the control. */
 export const lastLogged = (state: MeetState): LogEntry | null =>
   state.history[state.history.length - 1] ?? null;

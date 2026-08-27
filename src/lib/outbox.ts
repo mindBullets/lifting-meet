@@ -237,6 +237,18 @@ export async function flush(): Promise<void> {
   }
 }
 
+/**
+ * Attempts with a local edit still owed to the server.
+ *
+ * Realtime must leave these alone. The server's row is by definition older than
+ * what is queued here, so applying it would flip a scorekeeper's just-tapped
+ * GOOD LIFT back to pending in front of the room.
+ */
+export function pendingAttemptIds(): Set<string> {
+  ensureLoaded();
+  return new Set(items.map((i) => i.mutation.attemptId));
+}
+
 /** Retry a queue that gave up, at the scorekeeper's request. */
 export function retryOutbox() {
   ensureLoaded();
