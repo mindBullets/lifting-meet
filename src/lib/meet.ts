@@ -45,17 +45,14 @@ export type DivisionRef = {
 };
 
 /**
- * "W148", or "M242+" for a superheavyweight class.
+ * "W123" — the pound name of the class.
  *
- * The column stores sex as f/m, but weight classes have always been written
- * W/M on a scoresheet, so the letter is translated rather than upper-cased.
+ * Deliberately not derived here. weight_class_max holds the sanctioned ceiling
+ * in kilograms, so computing a label from it in the client would print W70. The
+ * database already wrote the pound name into the code, and the code is the
+ * label.
  */
-export const weightClass = (d: DivisionRef): string => {
-  const letter = d.sex === "f" ? "W" : "M";
-  return d.weightClassMax === null
-    ? `${letter}SHW`
-    : `${letter}${d.weightClassMax}`;
-};
+export const weightClass = (d: DivisionRef): string => d.code.split("-")[0];
 
 export type Platform = {
   id: string;
