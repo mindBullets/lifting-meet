@@ -266,8 +266,14 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                   <p className="text-2xl leading-tight font-semibold tracking-tight">
                     {upNow.lifter.name}
                   </p>
+                  {rackHeightFor(upNow.lifter, lift) !== null && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      Rack {rackHeightFor(upNow.lifter, lift)}
+                    </p>
+                  )}
+
                   {/* Weight and how to build it on one line, at one size. */}
-                  <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-2">
                     <p className="text-5xl leading-none font-bold tabular-nums">
                       {upNow.weight}
                       <span className="ml-1.5 text-base font-medium text-muted-foreground">
@@ -279,12 +285,6 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                       return load ? <BarLoadPanel load={load} /> : null;
                     })()}
                   </div>
-
-                  {rackHeightFor(upNow.lifter, lift) !== null && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Rack {rackHeightFor(upNow.lifter, lift)}
-                    </p>
-                  )}
 
                   <div className="mt-4" />
                   {canScore && (
