@@ -19,28 +19,34 @@ function Pill({
   active,
   live,
   onClick,
+  title,
   children,
 }: {
   active: boolean;
   live?: boolean;
   onClick: () => void;
+  title?: string;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      title={title}
       aria-pressed={active}
       className={cn(
         "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
         active
-          ? "border-foreground/30 bg-muted font-medium text-foreground"
-          : "border-border text-muted-foreground hover:bg-muted/60",
+          ? "border-foreground bg-foreground font-medium text-background"
+          : "border-border text-foreground hover:border-foreground/40 hover:bg-muted",
       )}
     >
       {children}
       {live && (
-        <Radio className="size-3 text-good" aria-label="on the platform" />
+        <Radio
+          className={cn("size-3", active ? "text-background" : "text-good")}
+          aria-label="on the platform"
+        />
       )}
     </button>
   );
@@ -108,21 +114,21 @@ export function FlightBar({
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {/* Origin runs one platform, so naming it would be noise. */}
-      {state.platforms.length > 1 && (
-        <div className="flex items-center gap-1.5">
-          <Label>Platform</Label>
-          {state.platforms.map((p) => (
-            <Pill
-              key={p.id}
-              active={p.id === state.platformId}
-              onClick={() => go({ platform: p.id })}
-            >
-              {p.number}
-            </Pill>
-          ))}
-        </div>
-      )}
+      {/* Origin has one platform today, but hiding the control hides the
+          concept. A single pill reads as "this is where you are". */}
+      <div className="flex items-center gap-1.5">
+        <Label>Platform</Label>
+        {state.platforms.map((p) => (
+          <Pill
+            key={p.id}
+            active={p.id === state.platformId}
+            onClick={() => go({ platform: p.id })}
+            title={p.name}
+          >
+            {p.number}
+          </Pill>
+        ))}
+      </div>
 
       <div className="flex items-center gap-1.5">
         <Label>Flight</Label>

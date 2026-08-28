@@ -23,6 +23,7 @@ import {
   attemptLabel,
   bestFor,
   currentFlight,
+  currentRound,
   divisionLabel,
   divisionsOf,
   liftersInFlight,
@@ -64,6 +65,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
   const [divisionOverride, setDivisionOverride] = useState<string | null>(null);
 
   const lift = state.currentLift;
+  const round = useMemo(() => currentRound(state), [state]);
   const upNow = useMemo(() => getUpNow(state), [state]);
   const upNext = useMemo(() => getUpNext(state), [state]);
   const last = lastLogged(state);
@@ -195,7 +197,9 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           {/* NOW */}
           <Card className="border-platform-border bg-platform-soft/50 gap-3 py-4">
             <CardHeader className="px-4">
-              <RailTitle>Now</RailTitle>
+              <RailTitle>
+                Now{round !== null ? ` · Round ${round + 1}` : ""}
+              </RailTitle>
             </CardHeader>
             <CardContent className="px-4">
               {upNow ? (

@@ -72,6 +72,8 @@ export type Lifter = {
   name: string;
   /** Which flight this lifter is in. The grid shows one flight at a time. */
   flightId: string;
+  /** Drawn at weigh-in. The tiebreak within a round. */
+  lot: number | null;
   /** Null until weigh-in. */
   bw: number | null;
   /**
@@ -172,11 +174,6 @@ export const isDeclared = (a: Attempt) => a.weight !== null;
 /** Lifters with no bodyweight sort last on a tie rather than first. */
 const bwOrder = (l: Lifter) => l.bw ?? Number.POSITIVE_INFINITY;
 
-/**
- * Every pending attempt in the current lift that has a declared weight, lightest
- * first. Ties break by attempt number, then by lower bodyweight. Attempts with no
- * declared weight are not in the running at all.
- */
 /** The flight being viewed. */
 export const currentFlight = (state: MeetState): Flight | null =>
   state.flights.find((f) => f.id === state.flightId) ?? null;
@@ -196,28 +193,61 @@ export const flightsOnPlatform = (state: MeetState): Flight[] =>
 export const liftersInFlight = (state: MeetState): Lifter[] =>
   state.lifters.filter((l) => l.flightId === state.flightId);
 
-export function getQueue(state: MeetState): QueueItem[] {
-  const items: QueueItem[] = [];
+/** Lot is the meet's own tiebreak; bodyweight and name only settle a gap in it. */
+const lotOrder = (l: Lifter) => l.lot ?? Number.POSITIVE_INFINITY;
 
-  for (const lifter of liftersInFlight(state)) {
-    const attempts = lifter.lifts[state.currentLift];
-    attempts.forEach((attempt, i) => {
-      if (isPending(attempt) && isDeclared(attempt)) {
-        items.push({
-          lifter,
-          lift: state.currentLift,
-          attempt: i as AttemptIndex,
-          weight: attempt.weight as number,
-        });
-      }
+/**
+ * The round on the bar: the lowest attempt number still holding a declared,
+ * unresolved attempt in this flight and lift.
+ *
+ * A meet runs in rounds. Everyone takes a first attempt before anyone takes a
+ * second, so an attempt is not merely "pending and lighter" — it has to belong
+ * to the round the room is actually on. Derived, not stored, so it advances by
+ * itself the moment the last attempt of a round is scored.
+ */
+export function currentRound(state: MeetState): AttemptIndex | null {
+  const lifters = liftersInFlight(state);
+  for (const i of [0, 1, 2] as AttemptIndex[]) {
+    const open = lifters.some((l) => {
+      const a = l.lifts[state.currentLift][i];
+      return a && isDeclared(a) && isPending(a);
     });
+    if (open) return i;
+  }
+  return null;
+}
+
+/**
+ * The lifting order for that round: lightest first, then by lot.
+ *
+ * Only this round. A lifter who has already declared a third attempt is not in
+ * the running while the room is on first attempts. A lifter with no weight
+ * declared for this round is skipped rather than waited for — they hold nobody
+ * up, and their cell reads as nothing attempted.
+ */
+export function getQueue(state: MeetState): QueueItem[] {
+  const round = currentRound(state);
+  if (round === null) return [];
+
+  const items: QueueItem[] = [];
+  for (const lifter of liftersInFlight(state)) {
+    const attempt = lifter.lifts[state.currentLift][round];
+    if (attempt && isDeclared(attempt) && isPending(attempt)) {
+      items.push({
+        lifter,
+        lift: state.currentLift,
+        attempt: round,
+        weight: attempt.weight as number,
+      });
+    }
   }
 
   return items.sort(
     (a, b) =>
       a.weight - b.weight ||
-      a.attempt - b.attempt ||
-      bwOrder(a.lifter) - bwOrder(b.lifter),
+      lotOrder(a.lifter) - lotOrder(b.lifter) ||
+      bwOrder(a.lifter) - bwOrder(b.lifter) ||
+      a.lifter.name.localeCompare(b.lifter.name),
   );
 }
 

@@ -136,6 +136,7 @@ function toLifter(row: EntryRow): Lifter {
     name: row.display_name,
     bw: num(row.bodyweight),
     flightId: row.flight_id,
+    lot: row.lot_number,
     divisionIds: row.entry_divisions.map((d) => d.division_id),
     primaryDivisionId: primary?.division_id ?? null,
     lifts: toLifts(row.attempts),
