@@ -371,37 +371,53 @@ export function totalFor(lifter: Lifter): number | null {
 const LB_PER_KG = 2.2046226218;
 
 /**
- * Classic Wilks coefficients.
+ * Wilks-2, the 2020 revision.
  *
- * NOT VERIFIED. These were written from memory and a sanity check found the
- * women's curve turning back upward above roughly 150 kg, where it must fall
- * monotonically — so at least one constant is wrong. Replace this table from
- * the federation's own document before a real meet.
+ * Taken from the published table, not from memory: the numerator is 600 rather
+ * than the original 500, and every coefficient differs. The revision rebalanced
+ * men against women and pulled the extreme bodyweight classes back into line
+ * with the middle ones, which is exactly the range the old curve misbehaved in.
  *
- * What that costs today is small but worth knowing: with equal totals, a higher
- * Wilks means a lighter lifter everywhere the curve behaves, which is the same
- * answer the bodyweight tiebreak already gave. bwOrder still sits behind it as
- * the last word, so a bad coefficient cannot currently reorder a division —
- * only a displayed number would be wrong. Ranking across weight classes for a
- * best-lifter award is what this must be correct for, and it is not yet.
+ * Source: en.wikipedia.org/wiki/Wilks_coefficient, cross-checked against the
+ * IPF's 2020 formula evaluation report.
  */
-const WILKS_COEFFS = {
-  m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-6, -1.291e-8],
-  f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-5, -9.054e-8],
+const WILKS2_COEFFS = {
+  m: [
+    47.46178854, 8.472061379, 0.07369410346, -0.001395833811,
+    7.07665973070743e-6, -1.20804336482315e-8,
+  ],
+  f: [
+    -125.4255398, 13.71219419, -0.03307250631, -0.001050400051,
+    9.38773881462799e-6, -2.3334613884954e-8,
+  ],
 } as const;
+
+/**
+ * Where each fitted polynomial stops behaving.
+ *
+ * These are fits over the bodyweights that actually compete, and outside that
+ * range they diverge: the men's curve turns back upward past 203.8 kg, and the
+ * women's past 158.1 kg, with its denominator crossing zero at 222.6 kg — which
+ * would hand a superheavyweight a negative coefficient. Clamping holds the
+ * heaviest lifters at the smallest legitimate coefficient, which is the right
+ * direction anyway: they get the least handicap, never a growing one.
+ */
+const WILKS2_MAX_KG = { m: 203.8, f: 158.1 } as const;
 
 /** Bodyweight coefficient: smaller lifters score higher on the same total. */
 export function wilksCoefficient(sex: string, bodyweightLb: number): number | null {
-  const c = WILKS_COEFFS[sex === "f" ? "f" : "m"];
-  const x = bodyweightLb / LB_PER_KG;
-  if (!Number.isFinite(x) || x <= 0) return null;
+  const key = sex === "f" ? "f" : "m";
+  const c = WILKS2_COEFFS[key];
+  const raw = bodyweightLb / LB_PER_KG;
+  if (!Number.isFinite(raw) || raw <= 0) return null;
+  const x = Math.min(raw, WILKS2_MAX_KG[key]);
   const denom =
     c[0] + c[1] * x + c[2] * x ** 2 + c[3] * x ** 3 + c[4] * x ** 4 + c[5] * x ** 5;
-  return denom === 0 ? null : 500 / denom;
+  return denom <= 0 ? null : 600 / denom;
 }
 
 /**
- * A lifter's Wilks score: total, normalised for bodyweight.
+ * A lifter's Wilks-2 score: total, normalised for bodyweight.
  *
  * Used to settle a tie, not to decide the division. Within a weight class the
  * heaviest total wins outright; Wilks only speaks when two totals are equal,

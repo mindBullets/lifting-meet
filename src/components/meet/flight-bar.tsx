@@ -3,7 +3,14 @@
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Radio } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemText,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { supabaseBrowser } from "@/lib/supabase";
 import {
   type LiftKey,
@@ -19,9 +26,9 @@ import {
  * Where you are in the meet: platform, flight, lift.
  *
  * Dropdowns rather than pills. Switching is rare and staff-only in practice, so
- * eleven controls compete with the grid for attention all day to serve a
- * decision made a few times an event. A closed select says where you are and
- * gets out of the way.
+ * eleven controls competing with the grid all day to serve a decision made a
+ * few times an event was the wrong trade. A closed select says where you are
+ * and gets out of the way.
  *
  * Picking any of them changes *what you are looking at* — a view, held in the
  * URL, open to anyone. What is actually on the platform is meet state in the
@@ -29,39 +36,46 @@ import {
  * move that, through "Make live".
  */
 
+/** Red, so it is findable in a list without reading it. */
+function LiveTag({ className }: { className?: string }) {
+  return (
+    <span
+      className={
+        "inline-flex items-center gap-1 rounded-md bg-no px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase " +
+        (className ?? "")
+      }
+    >
+      <Radio className="size-3" aria-hidden />
+      Live
+    </span>
+  );
+}
+
 function Field({
   label,
   value,
   onChange,
   children,
+  width,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   children: React.ReactNode;
+  width?: string;
 }) {
   return (
-    <label className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1.5">
       <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
         {label}
       </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-border bg-card px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        {children}
-      </select>
-    </label>
-  );
-}
-
-function LiveTag() {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-no px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">
-      <Radio className="size-3" aria-hidden />
-      Live
-    </span>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger aria-label={label} className={width}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>{children}</SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -114,11 +128,15 @@ export function FlightBar({
         label="Platform"
         value={state.platformId ?? ""}
         onChange={(v) => go({ platform: v })}
+        width="w-[68px]"
       >
         {state.platforms.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.number}
-          </option>
+          <SelectItem key={p.id} value={p.id}>
+            <SelectItemText>{p.number}</SelectItemText>
+            {/* Each platform runs its own flight, so more than one can be
+                live at once. The tag belongs on every one that is. */}
+            {p.currentFlightId && <LiveTag className="ml-1" />}
+          </SelectItem>
         ))}
       </Field>
 
@@ -126,34 +144,33 @@ export function FlightBar({
         label="Flight"
         value={state.flightId ?? ""}
         onChange={(v) => go({ flight: v })}
+        width="w-[76px]"
       >
-        {flights.length === 0 && <option value="">None</option>}
         {flights.map((f) => (
-          <option key={f.id} value={f.id}>
-            {shortName(f.name)}
-          </option>
+          <SelectItem key={f.id} value={f.id}>
+            <SelectItemText>{shortName(f.name)}</SelectItemText>
+            {f.id === state.liveFlightId && <LiveTag className="ml-1" />}
+          </SelectItem>
         ))}
       </Field>
-
-      {/* Exact complement of the notice below: either this is what is on the
-          platform, or it says so. Never both, never neither. */}
-      {viewingLive && <LiveTag />}
 
       <Field
         label="Lift"
         value={state.currentLift}
         onChange={(v) => go({ lift: v })}
+        width="w-[118px]"
       >
         {LIFTS.map((lift: LiftKey) => (
-          <option key={lift} value={lift}>
-            {LIFT_LABEL[lift]}
-          </option>
+          <SelectItem key={lift} value={lift}>
+            <SelectItemText>{LIFT_LABEL[lift]}</SelectItemText>
+            {lift === state.liveLift && <LiveTag className="ml-1" />}
+          </SelectItem>
         ))}
       </Field>
 
       {!viewingLive && (
         <div className="flex items-center gap-2">
-          <span className={cn("text-xs text-muted-foreground")}>
+          <span className="text-xs text-muted-foreground">
             Not what is on the platform
           </span>
           {canScore && (

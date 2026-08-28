@@ -34,6 +34,7 @@ import {
   isUpNow,
   lastLogged,
   standingsFor,
+  wilksFor,
 } from "@/lib/meet";
 
 type Selection = {
@@ -78,6 +79,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
         bw: lifter.bw,
         division: divisionLabel(state, lifter),
         best: bestFor(lifter, lift),
+        wilks: wilksFor(state, lifter),
         hasUpNow: upNow?.lifter.id === lifter.id,
         attempts: lifter.lifts[lift].map((attempt, i) => ({
           index: i as AttemptIndex,

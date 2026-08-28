@@ -28,6 +28,7 @@ import {
   LIFT_SHORT,
   formatBw,
   formatWeight,
+  formatWilks,
 } from "@/lib/meet";
 
 const features = tableFeatures({});
@@ -47,8 +48,29 @@ export type RowVM = {
   division: string;
   attempts: AttemptVM[];
   best: number | null;
+  wilks: number | null;
   hasUpNow: boolean;
 };
+
+/**
+ * Columns defined but not shown. Bodyweight still reaches the row and still
+ * feeds Wilks; it is simply not something anyone acts on mid-meet.
+ */
+const HIDDEN = new Set(["bw"]);
+
+/**
+ * Sizing keyed by column id rather than position, so moving or hiding one
+ * cannot silently shift the widths of its neighbours.
+ */
+function widthFor(id: string): string {
+  if (id === "division") return "w-[92px]";
+  if (id === "best") return "w-[88px] text-center";
+  if (id === "wilks") return "w-[92px] text-center";
+  // Generous attempt columns pull the numbers back toward the names, so a row
+  // stays trackable at arm's length.
+  if (/^(SQ|BP|DL)[123]$/.test(id)) return "w-[150px] text-center";
+  return "";
+}
 
 type SelectHandler = (
   lifterId: string,
@@ -112,6 +134,7 @@ export function AttemptGrid({
     const short = LIFT_SHORT[lift];
     return helper.columns([
       helper.accessor("name", {
+        id: "name",
         header: "Lifter",
         cell: ({ row }) => (
           <span className="font-medium whitespace-nowrap">
@@ -119,18 +142,24 @@ export function AttemptGrid({
           </span>
         ),
       }),
+      helper.accessor("division", {
+        id: "division",
+        header: "Div",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">{row.original.division}</span>
+        ),
+      }),
+      // Kept, not deleted. Bodyweight is still read from the row and still
+      // feeds the Wilks score; it is only withheld from the board, where it
+      // was a number nobody acts on mid-meet. Remove "bw" from HIDDEN below to
+      // bring the column back.
       helper.accessor("bw", {
+        id: "bw",
         header: "BW",
         cell: ({ row }) => (
           <span className="tabular-nums text-muted-foreground">
             {formatBw(row.original.bw)}
           </span>
-        ),
-      }),
-      helper.accessor("division", {
-        header: "Div",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.division}</span>
         ),
       }),
       ...([0, 1, 2] as AttemptIndex[]).map((index) =>
@@ -158,23 +187,37 @@ export function AttemptGrid({
           </span>
         ),
       }),
+      helper.display({
+        id: "wilks",
+        header: "Wilks",
+        cell: ({ row }) => (
+          <span className="tabular-nums text-muted-foreground">
+            {formatWilks(row.original.wilks)}
+          </span>
+        ),
+      }),
     ]);
   }, [lift, onSelect]);
 
-  const table = useTable({ features, columns, data: rows });
+  const table = useTable({
+    features,
+    // Hidden rather than removed, so the definition above stays the one place
+    // the column is described if it comes back.
+    columns: columns.filter((c) => !HIDDEN.has(String(c.id ?? ""))),
+    data: rows,
+  });
 
   return (
     <Table className="border-separate border-spacing-0">
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id} className="hover:bg-transparent">
-            {group.headers.map((header, i) => (
+            {group.headers.map((header) => (
               <TableHead
                 key={header.id}
                 className={cn(
                   "h-9 border-b border-border bg-muted/40 text-xs font-semibold tracking-wide text-muted-foreground uppercase",
-                  i >= 3 && i <= 5 && "text-center",
-                  i === 6 && "text-center",
+                  widthFor(header.column.id),
                 )}
               >
                 {header.isPlaceholder ? null : <table.FlexRender header={header} />}
@@ -194,19 +237,12 @@ export function AttemptGrid({
               row.original.hasUpNow && "bg-platform-soft/40",
             )}
           >
-            {row.getAllCells().map((cell, i) => (
+            {row.getAllCells().map((cell) => (
               <TableCell
                 key={cell.id}
                 className={cn(
                   "px-2 py-1.5 align-middle",
-                  // Bodyweight and division stay narrow so the attempt columns
-                  // sit close together and the name column absorbs the slack.
-                  i === 1 && "w-[76px]",
-                  i === 2 && "w-[76px]",
-                  // Generous attempt columns pull the numbers back toward the
-                  // names, so a row stays trackable at arm's length.
-                  i >= 3 && i <= 5 && "w-[150px]",
-                  i === 6 && "w-[104px] text-center",
+                  widthFor(cell.column.id),
                 )}
               >
                 <table.FlexRender cell={cell} />
