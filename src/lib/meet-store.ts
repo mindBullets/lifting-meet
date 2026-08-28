@@ -19,11 +19,36 @@ type Store = {
 };
 
 let store: Store | null = null;
+let viewKey = "";
 
-/** Idempotent. Later renders read what the first one established. */
+/**
+ * Which server read this state came from: the meet, and the slice of it being
+ * looked at.
+ */
+const keyOf = (s: MeetState) =>
+  [s.meetId, s.platformId, s.flightId, s.currentLift].join("|");
+
+/**
+ * Seeds the store, and re-seeds it when the view moves.
+ *
+ * Local edits are optimistic, so the store deliberately outlives a re-render
+ * and is not overwritten by every incoming prop. But switching flight, lift or
+ * platform is a different server read, and keeping the old state there is what
+ * made the pills look like they did nothing: the URL changed, fresh state
+ * arrived, and the store ignored it.
+ */
 export function ensureMeetStore(initial: MeetState): Store {
+  const key = keyOf(initial);
   if (!store) {
     store = { state: initial, listeners: new Set() };
+    viewKey = key;
+    return store;
+  }
+  if (key !== viewKey) {
+    viewKey = key;
+    store.state = initial;
+    // Subscribers are notified from an effect, never mid-render.
+    queueMicrotask(() => notify(store as Store));
   }
   return store;
 }

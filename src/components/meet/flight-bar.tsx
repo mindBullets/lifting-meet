@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabaseBrowser } from "@/lib/supabase";
@@ -81,6 +81,7 @@ export function FlightBar({
   onChanged: () => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,8 @@ export function FlightBar({
   const go = (next: Partial<Record<"platform" | "flight" | "lift", string>>) => {
     const q = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(next)) q.set(k, v);
-    router.push(`?${q.toString()}`);
+    // A bare "?a=b" does not navigate here — the push needs the path with it.
+    router.push(`${pathname}?${q.toString()}`);
   };
 
   /** Promote what you are viewing to what is running. Staff only. */
