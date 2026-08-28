@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabaseBrowser } from "@/lib/supabase";
 import {
@@ -9,15 +11,59 @@ import {
   LIFTS,
   LIFT_LABEL,
   flightsOnPlatform,
+  isViewingLive,
 } from "@/lib/meet";
 
+/** Marks what is on the platform, so browsing never hides where the meet is. */
+function Pill({
+  active,
+  live,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  live?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+        active
+          ? "border-foreground/30 bg-muted font-medium text-foreground"
+          : "border-border text-muted-foreground hover:bg-muted/60",
+      )}
+    >
+      {children}
+      {live && (
+        <Radio className="size-3 text-good" aria-label="on the platform" />
+      )}
+    </button>
+  );
+}
+
+function Label({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+      {children}
+    </span>
+  );
+}
+
 /**
- * What this platform is running: which flight, and which lift.
+ * Two different things wear the same clothes here, so they are kept apart.
  *
- * Changing either is a write, not a local view setting. Only one flight is on
- * the bar at a time, so the scorekeeper moving on is the meet moving on — the
- * projection screen and any second laptop have to follow, and they only can if
- * it lives in the database.
+ * Picking a flight or a lift changes *what you are looking at*. That is a view,
+ * it lives in the URL, and anybody may do it — a spectator reading ahead to the
+ * next flight changes nothing for anyone else.
+ *
+ * What is actually on the platform is meet state in the database, because the
+ * projection screen and a second laptop have to agree about it. Only staff move
+ * that, and only deliberately, through "Make live".
  */
 export function FlightBar({
   state,
@@ -28,13 +74,22 @@ export function FlightBar({
   canScore: boolean;
   onChanged: () => void;
 }) {
+  const router = useRouter();
+  const params = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const flights = flightsOnPlatform(state);
-  const platform = state.platforms.find((p) => p.id === state.platformId);
+  const viewingLive = isViewingLive(state);
 
-  async function focus(next: { flightId?: string; lift?: LiftKey }) {
+  const go = (next: Partial<Record<"platform" | "flight" | "lift", string>>) => {
+    const q = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(next)) q.set(k, v);
+    router.push(`?${q.toString()}`);
+  };
+
+  /** Promote what you are viewing to what is running. Staff only. */
+  async function makeLive() {
     if (!state.platformId) return;
     setBusy(true);
     setError(null);
@@ -42,8 +97,8 @@ export function FlightBar({
       "set_platform_focus",
       {
         p_platform_id: state.platformId,
-        p_flight_id: next.flightId,
-        p_lift: next.lift,
+        p_flight_id: state.flightId ?? undefined,
+        p_lift: state.currentLift,
       },
     );
     setBusy(false);
@@ -51,69 +106,17 @@ export function FlightBar({
     else onChanged();
   }
 
-  const Pill = ({
-    active,
-    disabled,
-    onClick,
-    children,
-  }: {
-    active: boolean;
-    disabled?: boolean;
-    onClick?: () => void;
-    children: React.ReactNode;
-  }) =>
-    onClick ? (
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        aria-pressed={active}
-        className={cn(
-          "rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50",
-          active
-            ? "border-foreground/30 bg-muted font-medium text-foreground"
-            : "border-border text-muted-foreground hover:bg-muted/60",
-        )}
-      >
-        {children}
-      </button>
-    ) : (
-      <span
-        className={cn(
-          "rounded-full border px-2.5 py-1 text-xs",
-          active
-            ? "border-foreground/30 bg-muted font-medium"
-            : "border-border text-muted-foreground",
-        )}
-      >
-        {children}
-      </span>
-    );
-
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {/* Origin runs one platform, so naming it would be noise. It appears the
-          moment a meet has two. */}
+      {/* Origin runs one platform, so naming it would be noise. */}
       {state.platforms.length > 1 && (
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-            Platform
-          </span>
+          <Label>Platform</Label>
           {state.platforms.map((p) => (
             <Pill
               key={p.id}
               active={p.id === state.platformId}
-              onClick={
-                p.id === state.platformId
-                  ? undefined
-                  : () => {
-                      // Switching platform is a local move between two boards,
-                      // not a change to the meet, so it stays in the URL.
-                      const url = new URL(window.location.href);
-                      url.searchParams.set("platform", p.id);
-                      window.location.href = url.toString();
-                    }
-              }
+              onClick={() => go({ platform: p.id })}
             >
               {p.number}
             </Pill>
@@ -122,9 +125,7 @@ export function FlightBar({
       )}
 
       <div className="flex items-center gap-1.5">
-        <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-          Flight
-        </span>
+        <Label>Flight</Label>
         {flights.length === 0 && (
           <span className="text-xs text-muted-foreground">none</span>
         )}
@@ -132,12 +133,8 @@ export function FlightBar({
           <Pill
             key={f.id}
             active={f.id === state.flightId}
-            disabled={busy}
-            onClick={
-              canScore && f.id !== state.flightId
-                ? () => void focus({ flightId: f.id })
-                : undefined
-            }
+            live={f.id === state.liveFlightId}
+            onClick={() => go({ flight: f.id })}
           >
             {f.name}
           </Pill>
@@ -145,27 +142,35 @@ export function FlightBar({
       </div>
 
       <div className="flex items-center gap-1.5">
-        <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-          Lift
-        </span>
-        {LIFTS.map((lift) => (
+        <Label>Lift</Label>
+        {LIFTS.map((lift: LiftKey) => (
           <Pill
             key={lift}
             active={lift === state.currentLift}
-            disabled={busy}
-            onClick={
-              canScore && lift !== state.currentLift
-                ? () => void focus({ lift })
-                : undefined
-            }
+            live={lift === state.liveLift}
+            onClick={() => go({ lift })}
           >
             {LIFT_LABEL[lift]}
           </Pill>
         ))}
       </div>
 
-      {platform && state.platforms.length > 1 && (
-        <span className="text-xs text-muted-foreground">{platform.name}</span>
+      {!viewingLive && (
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            Not what is on the platform
+          </span>
+          {canScore && (
+            <button
+              type="button"
+              onClick={() => void makeLive()}
+              disabled={busy}
+              className="rounded-full border border-good-border bg-good-soft px-2.5 py-1 text-xs font-medium text-good hover:opacity-80 disabled:opacity-50"
+            >
+              {busy ? "Setting…" : "Make live"}
+            </button>
+          )}
+        </div>
       )}
 
       {error && (

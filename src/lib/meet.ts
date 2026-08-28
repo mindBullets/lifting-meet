@@ -104,8 +104,16 @@ export type MeetState = {
   platforms: Platform[];
   flights: Flight[];
   platformId: string | null;
+  /**
+   * What you are looking at. Defaults to what is running, and anyone may point
+   * it elsewhere — a spectator browsing the next flight changes nothing for
+   * anyone else.
+   */
   flightId: string | null;
   currentLift: LiftKey;
+  /** What is actually on the platform. Only staff move these. */
+  liveFlightId: string | null;
+  liveLift: LiftKey;
   divisions: DivisionRef[];
   lifters: Lifter[];
   history: LogEntry[];
@@ -169,9 +177,13 @@ const bwOrder = (l: Lifter) => l.bw ?? Number.POSITIVE_INFINITY;
  * first. Ties break by attempt number, then by lower bodyweight. Attempts with no
  * declared weight are not in the running at all.
  */
-/** The flight currently on the selected platform. */
+/** The flight being viewed. */
 export const currentFlight = (state: MeetState): Flight | null =>
   state.flights.find((f) => f.id === state.flightId) ?? null;
+
+/** True when the view has been pointed away from what is on the platform. */
+export const isViewingLive = (state: MeetState): boolean =>
+  state.flightId === state.liveFlightId && state.currentLift === state.liveLift;
 
 /** Flights that run on the selected platform, in running order. */
 export const flightsOnPlatform = (state: MeetState): Flight[] =>

@@ -142,7 +142,13 @@ function toLifter(row: EntryRow): Lifter {
   };
 }
 
-function toState(row: MeetRow, wantPlatformId?: string): MeetState {
+export type MeetView = {
+  platformId?: string;
+  flightId?: string;
+  lift?: LiftKey;
+};
+
+function toState(row: MeetRow, view: MeetView = {}): MeetState {
   const divisions: DivisionRef[] = row.divisions
     .map((d) => ({
       id: d.id,
@@ -177,12 +183,18 @@ function toState(row: MeetRow, wantPlatformId?: string): MeetState {
   // A scorekeeper works one platform at a time. Default to the first, which is
   // the only one at Origin and the lowest-numbered anywhere else.
   const platform =
-    platforms.find((p) => p.id === wantPlatformId) ?? platforms[0] ?? null;
+    platforms.find((p) => p.id === view.platformId) ?? platforms[0] ?? null;
 
+  const onPlatform = flights.filter((f) => f.platformId === platform?.id);
+  const liveFlightId = platform?.currentFlightId ?? onPlatform[0]?.id ?? null;
+  const liveLift = platform?.currentLift ?? "squat";
+
+  // A requested flight is honoured only if it runs on this platform, so a stale
+  // or hand-edited URL falls back to what is live rather than showing nothing.
   const flightId =
-    platform?.currentFlightId ??
-    flights.find((f) => f.platformId === platform?.id)?.id ??
-    null;
+    onPlatform.find((f) => f.id === view.flightId)?.id ?? liveFlightId;
+
+  const lift = view.lift && LIFTS.includes(view.lift) ? view.lift : liveLift;
 
   const lifters = row.entries
     .map(toLifter)
@@ -195,7 +207,9 @@ function toState(row: MeetRow, wantPlatformId?: string): MeetState {
     flights,
     platformId: platform?.id ?? null,
     flightId,
-    currentLift: platform?.currentLift ?? "squat",
+    currentLift: lift,
+    liveFlightId,
+    liveLift,
     divisions,
     lifters,
     history: [],
@@ -214,7 +228,7 @@ export class MeetLoadError extends Error {}
  * anyone read a meet whose status is live or complete — the same path the
  * projection screen uses.
  */
-export async function loadLiveMeet(platformId?: string): Promise<MeetState> {
+export async function loadLiveMeet(view: MeetView = {}): Promise<MeetState> {
   const { data, error } = await supabaseServer()
     .from("meets")
     .select(SELECT)
@@ -232,5 +246,5 @@ export async function loadLiveMeet(platformId?: string): Promise<MeetState> {
     );
   }
 
-  return toState(data, platformId);
+  return toState(data, view);
 }

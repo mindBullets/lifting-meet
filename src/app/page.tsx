@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CommandCenter } from "@/components/meet/command-center";
 import { MeetLoadError, loadLiveMeet } from "@/lib/load-meet";
-import type { MeetState } from "@/lib/meet";
+import type { LiftKey, MeetState } from "@/lib/meet";
 
 // A meet in progress is never static. Without this the route would be
 // prerendered at build time and every scorekeeper would open a snapshot of
@@ -13,9 +13,9 @@ export default async function Page({
 }: {
   // A scorekeeper works one platform at a time; which one is a view choice, so
   // it lives in the URL rather than in the database.
-  searchParams: Promise<{ platform?: string }>;
+  searchParams: Promise<{ platform?: string; flight?: string; lift?: string }>;
 }) {
-  const { platform } = await searchParams;
+  const { platform, flight, lift } = await searchParams;
 
   // Only the read is guarded. Building the JSX inside the try would also
   // swallow render errors, which belong to an error boundary, not to us.
@@ -23,7 +23,11 @@ export default async function Page({
   let detail = "";
 
   try {
-    initialState = await loadLiveMeet(platform);
+    initialState = await loadLiveMeet({
+      platformId: platform,
+      flightId: flight,
+      lift: lift as LiftKey | undefined,
+    });
   } catch (error) {
     detail =
       error instanceof MeetLoadError

@@ -1,6 +1,6 @@
 import { Projection } from "@/components/meet/projection";
 import { MeetLoadError, loadLiveMeet } from "@/lib/load-meet";
-import type { MeetState } from "@/lib/meet";
+import type { LiftKey, MeetState } from "@/lib/meet";
 
 export const dynamic = "force-dynamic";
 
@@ -15,15 +15,19 @@ export const metadata = {
 export default async function LivePage({
   searchParams,
 }: {
-  searchParams: Promise<{ platform?: string }>;
+  searchParams: Promise<{ platform?: string; flight?: string; lift?: string }>;
 }) {
-  const { platform } = await searchParams;
+  const { platform, flight, lift } = await searchParams;
 
   let initialState: MeetState | null = null;
   let detail = "";
 
   try {
-    initialState = await loadLiveMeet(platform);
+    initialState = await loadLiveMeet({
+      platformId: platform,
+      flightId: flight,
+      lift: lift as LiftKey | undefined,
+    });
   } catch (error) {
     detail =
       error instanceof MeetLoadError
