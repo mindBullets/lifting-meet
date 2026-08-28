@@ -6,6 +6,7 @@ import {
   type AttemptIndex,
   type LiftKey,
   type MeetState,
+  clearResult,
   lastLogged,
   logResult,
   setWeight,
@@ -102,6 +103,17 @@ export function useMeet(initialState: MeetState) {
     [attemptAt],
   );
 
+  /** Take a named attempt back to pending — a correction, not an undo. */
+  const clearAttempt = useCallback(
+    (lifterId: string, lift: LiftKey, index: AttemptIndex) => {
+      const attempt = attemptAt(lifterId, lift, index);
+      if (!attempt?.id) return;
+      updateMeet((s) => clearResult(s, lifterId, lift, index));
+      enqueue({ kind: "undo_result", attemptId: attempt.id });
+    },
+    [attemptAt],
+  );
+
   const undoLast = useCallback(() => {
     const entry = lastLogged(getMeetSnapshot());
     if (!entry) return;
@@ -121,5 +133,14 @@ export function useMeet(initialState: MeetState) {
     router.refresh();
   }, [initialState, router]);
 
-  return { state, outbox, connection, log, changeWeight, undoLast, reload };
+  return {
+    state,
+    outbox,
+    connection,
+    log,
+    changeWeight,
+    clearAttempt,
+    undoLast,
+    reload,
+  };
 }

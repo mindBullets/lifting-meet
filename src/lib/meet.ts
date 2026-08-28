@@ -496,8 +496,11 @@ export function logResult(
   if (!lifter) return state;
 
   const target = lifter.lifts[lift][attempt];
-  if (!target || target.weight === null || !isPending(target)) return state;
+  if (!target || target.weight === null) return state;
 
+  // Correcting a judged attempt keeps its original time: that is what holds a
+  // lifter's place in the round they actually lifted in.
+  target.loggedAt = target.loggedAt ?? now.toISOString();
   target.result = result;
   next.history.push({
     lifterId,
@@ -524,7 +527,35 @@ export function undo(state: MeetState, now: Date = new Date()): MeetState {
   return next;
 }
 
-/** Change a pending attempt's weight. The order recomputes on the next read. */
+/**
+ * Send one attempt back to pending.
+ *
+ * Distinct from undo, which reverses whatever happened last. This reaches a
+ * named attempt, which is what a correction to an earlier round needs, and it
+ * drops the judging time with it — the attempt has not been taken now.
+ */
+export function clearResult(
+  state: MeetState,
+  lifterId: string,
+  lift: LiftKey,
+  attempt: AttemptIndex,
+): MeetState {
+  const next = clone(state);
+  const lifter = findLifter(next, lifterId);
+  if (!lifter) return state;
+
+  const target = lifter.lifts[lift][attempt];
+  if (!target || target.result === null) return state;
+
+  target.result = null;
+  target.loggedAt = null;
+  next.history = next.history.filter(
+    (h) => !(h.lifterId === lifterId && h.lift === lift && h.attempt === attempt),
+  );
+  return next;
+}
+
+/** Change an attempt's weight. The order recomputes on the next read. */
 export function setWeight(
   state: MeetState,
   lifterId: string,
@@ -537,10 +568,16 @@ export function setWeight(
   if (!lifter) return state;
 
   const target = lifter.lifts[lift][attempt];
-  if (!target || !isPending(target)) return state;
+  if (!target) return state;
 
-  target.weight =
+  const parsed =
     weight !== null && Number.isFinite(weight) && weight > 0 ? weight : null;
+
+  // A result with no weight behind it is not a state the database will hold,
+  // so clearing the weight of a scored attempt is refused here too.
+  if (parsed === null && target.result !== null) return state;
+
+  target.weight = parsed;
   return next;
 }
 
@@ -600,6 +637,9 @@ export const formatBw = (bw: number | null) =>
 
 export const formatWilks = (w: number | null) =>
   w === null ? "—" : w.toFixed(1);
+
+/** "SQ Best" — the heaviest made lift of the one on the board. */
+export const bestLabel = (lift: LiftKey) => `${LIFT_SHORT[lift]} Best`;
 
 /**
  * "Flight A" reads as "A" once it sits under a control labelled FLIGHT. Keeps

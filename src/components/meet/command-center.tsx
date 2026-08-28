@@ -34,6 +34,7 @@ import {
   isUpNow,
   lastLogged,
   standingsFor,
+  totalFor,
   wilksFor,
 } from "@/lib/meet";
 
@@ -50,7 +51,7 @@ const RailTitle = ({ children }: { children: React.ReactNode }) => (
 );
 
 export function CommandCenter({ initialState }: { initialState: MeetState }) {
-  const { state, outbox, log, changeWeight, undoLast, reload } =
+  const { state, outbox, log, changeWeight, clearAttempt, undoLast, reload } =
     useMeet(initialState);
 
   // Held here rather than inside StaffBar so the meet is asked once, and so the
@@ -79,6 +80,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
         bw: lifter.bw,
         division: divisionLabel(state, lifter),
         best: bestFor(lifter, lift),
+        total: totalFor(lifter),
         wilks: wilksFor(state, lifter),
         hasUpNow: upNow?.lifter.id === lifter.id,
         attempts: lifter.lifts[lift].map((attempt, i) => ({
@@ -350,7 +352,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
         undoLabel={undoLabel}
       />
 
-      {selection && selectedAttempt && selectedAttempt.result === null && (
+      {selection && selectedAttempt && (
         <CellActions
           anchor={selection.anchor}
           attempt={selectedAttempt}
@@ -362,6 +364,10 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           onWeight={(weight) =>
             weightAt(selection.lifterId, selection.index, weight)
           }
+          onClear={() => {
+            clearAttempt(selection.lifterId, lift, selection.index);
+            setSelection(null);
+          }}
           onClose={closeSelection}
           canScore={canScore}
         />

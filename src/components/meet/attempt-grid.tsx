@@ -26,6 +26,7 @@ import {
   type AttemptResult,
   type LiftKey,
   LIFT_SHORT,
+  bestLabel,
   formatBw,
   formatWeight,
   formatWilks,
@@ -48,6 +49,7 @@ export type RowVM = {
   division: string;
   attempts: AttemptVM[];
   best: number | null;
+  total: number | null;
   wilks: number | null;
   hasUpNow: boolean;
 };
@@ -64,8 +66,9 @@ const HIDDEN = new Set(["bw"]);
  */
 function widthFor(id: string): string {
   if (id === "division") return "w-[92px]";
-  if (id === "best") return "w-[88px] text-center";
-  if (id === "wilks") return "w-[92px] text-center";
+  if (id === "best") return "w-[92px] text-center";
+  if (id === "total") return "w-[80px] text-center";
+  if (id === "wilks") return "w-[104px] text-center";
   // Generous attempt columns pull the numbers back toward the names, so a row
   // stays trackable at arm's length.
   if (/^(SQ|BP|DL)[123]$/.test(id)) return "w-[150px] text-center";
@@ -173,7 +176,9 @@ export function AttemptGrid({
       ),
       helper.display({
         id: "best",
-        header: "Best",
+        // Named for the lift on the board, because "Best" beside a Total reads
+        // as the best of everything.
+        header: bestLabel(lift),
         cell: ({ row }) => (
           <span
             className={cn(
@@ -188,8 +193,26 @@ export function AttemptGrid({
         ),
       }),
       helper.display({
+        id: "total",
+        header: "Total",
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              "tabular-nums",
+              row.original.total === null
+                ? "text-muted-foreground"
+                : "font-semibold",
+            )}
+          >
+            {formatWeight(row.original.total)}
+          </span>
+        ),
+      }),
+      helper.display({
         id: "wilks",
-        header: "Wilks",
+        // Wilks scores the meet total, not the lift on the board. Saying so in
+        // the header stops it being read as a per-lift number.
+        header: "Wilks Total",
         cell: ({ row }) => (
           <span className="tabular-nums text-muted-foreground">
             {formatWilks(row.original.wilks)}

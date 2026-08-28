@@ -26,6 +26,7 @@ export function CellActions({
   subtitle,
   onLog,
   onWeight,
+  onClear,
   onClose,
   canScore = true,
 }: {
@@ -35,6 +36,7 @@ export function CellActions({
   subtitle: string;
   onLog: (result: "good" | "no") => void;
   onWeight: (weight: number | null) => void;
+  onClear: () => void;
   onClose: () => void;
   /** Every control here writes, so one flag covers the panel. */
   canScore?: boolean;
@@ -136,14 +138,33 @@ export function CellActions({
         />
       </div>
 
+      {/* An attempt already judged can be judged again, or sent back to
+          pending. A meet corrects a mistyped 245 rounds later, and refusing
+          the edit preserves the typo rather than the truth. */}
+      {attempt.result !== null && canScore && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onClear}
+          className="mt-1.5 w-full text-muted-foreground"
+        >
+          Clear result
+        </Button>
+      )}
+
       {!canScore ? (
         <p className="mt-2 text-[11px] leading-tight text-muted-foreground">
           Sign in as staff to change this attempt.
         </p>
+      ) : attempt.weight === null ? (
+        <p className="mt-2 text-[11px] leading-tight text-muted-foreground">
+          Declare a weight before this attempt can be logged.
+        </p>
       ) : (
-        attempt.weight === null && (
+        attempt.result !== null && (
           <p className="mt-2 text-[11px] leading-tight text-muted-foreground">
-            Declare a weight before this attempt can be logged.
+            Already scored {attempt.result === "good" ? "good" : "no lift"}.
+            Changing it is recorded.
           </p>
         )
       )}
