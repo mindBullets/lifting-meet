@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabaseBrowser } from "@/lib/supabase";
 import {
@@ -14,63 +13,47 @@ import {
   isViewingLive,
 } from "@/lib/meet";
 
-/** Marks what is on the platform, so browsing never hides where the meet is. */
-function Pill({
-  active,
-  live,
-  onClick,
-  title,
+/**
+ * Where you are in the meet: platform, flight, lift.
+ *
+ * Dropdowns rather than pills. Switching is rare and staff-only in practice, so
+ * eleven controls compete with the grid for attention all day to serve a
+ * decision made a few times an event. A closed select says where you are and
+ * gets out of the way.
+ *
+ * Picking any of them changes *what you are looking at* — a view, held in the
+ * URL, open to anyone. What is actually on the platform is meet state in the
+ * database, because the projection screen has to agree with it, and only staff
+ * move that, through "Make live".
+ */
+
+function Field({
+  label,
+  value,
+  onChange,
   children,
 }: {
-  active: boolean;
-  live?: boolean;
-  onClick: () => void;
-  title?: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-pressed={active}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-        active
-          ? "border-foreground bg-foreground font-medium text-background"
-          : "border-border text-foreground hover:border-foreground/40 hover:bg-muted",
-      )}
-    >
-      {children}
-      {live && (
-        <Radio
-          className={cn("size-3", active ? "text-background" : "text-good")}
-          aria-label="on the platform"
-        />
-      )}
-    </button>
+    <label className="flex items-center gap-1.5">
+      <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+        {label}
+      </span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="rounded-md border border-border bg-card px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        {children}
+      </select>
+    </label>
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-      {children}
-    </span>
-  );
-}
-
-/**
- * Two different things wear the same clothes here, so they are kept apart.
- *
- * Picking a flight or a lift changes *what you are looking at*. That is a view,
- * it lives in the URL, and anybody may do it — a spectator reading ahead to the
- * next flight changes nothing for anyone else.
- *
- * What is actually on the platform is meet state in the database, because the
- * projection screen and a second laptop have to agree about it. Only staff move
- * that, and only deliberately, through "Make live".
- */
 export function FlightBar({
   state,
   canScore,
@@ -116,56 +99,50 @@ export function FlightBar({
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {/* Origin has one platform today, but hiding the control hides the
-          concept. A single pill reads as "this is where you are". */}
-      <div className="flex items-center gap-1.5">
-        <Label>Platform</Label>
+      <Field
+        label="Platform"
+        value={state.platformId ?? ""}
+        onChange={(v) => go({ platform: v })}
+      >
         {state.platforms.map((p) => (
-          <Pill
-            key={p.id}
-            active={p.id === state.platformId}
-            onClick={() => go({ platform: p.id })}
-            title={p.name}
-          >
-            {p.number}
-          </Pill>
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
         ))}
-      </div>
+      </Field>
 
-      <div className="flex items-center gap-1.5">
-        <Label>Flight</Label>
-        {flights.length === 0 && (
-          <span className="text-xs text-muted-foreground">none</span>
-        )}
+      <Field
+        label="Flight"
+        value={state.flightId ?? ""}
+        onChange={(v) => go({ flight: v })}
+      >
+        {flights.length === 0 && <option value="">None</option>}
         {flights.map((f) => (
-          <Pill
-            key={f.id}
-            active={f.id === state.flightId}
-            live={f.id === state.liveFlightId}
-            onClick={() => go({ flight: f.id })}
-          >
+          <option key={f.id} value={f.id}>
+            {/* Named in the closed control, so browsing never hides where the
+                meet actually is. */}
             {f.name}
-          </Pill>
+            {f.id === state.liveFlightId ? " · live" : ""}
+          </option>
         ))}
-      </div>
+      </Field>
 
-      <div className="flex items-center gap-1.5">
-        <Label>Lift</Label>
+      <Field
+        label="Lift"
+        value={state.currentLift}
+        onChange={(v) => go({ lift: v })}
+      >
         {LIFTS.map((lift: LiftKey) => (
-          <Pill
-            key={lift}
-            active={lift === state.currentLift}
-            live={lift === state.liveLift}
-            onClick={() => go({ lift })}
-          >
+          <option key={lift} value={lift}>
             {LIFT_LABEL[lift]}
-          </Pill>
+            {lift === state.liveLift ? " · live" : ""}
+          </option>
         ))}
-      </div>
+      </Field>
 
       {!viewingLive && (
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">
+          <span className={cn("text-xs text-muted-foreground")}>
             Not what is on the platform
           </span>
           {canScore && (
