@@ -266,25 +266,25 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                   <p className="text-2xl leading-tight font-semibold tracking-tight">
                     {upNow.lifter.name}
                   </p>
-                  <p className="mt-3 text-5xl leading-none font-bold tabular-nums">
-                    {upNow.weight}
-                    <span className="ml-1.5 text-base font-medium text-muted-foreground">
-                      {state.units}
-                    </span>
-                  </p>
+                  {/* Weight and how to build it on one line, at one size. */}
+                  <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                    <p className="text-5xl leading-none font-bold tabular-nums">
+                      {upNow.weight}
+                      <span className="ml-1.5 text-base font-medium text-muted-foreground">
+                        {state.units}
+                      </span>
+                    </p>
+                    {(() => {
+                      const load = loadBar(upNow.weight, state.units);
+                      return load ? <BarLoadPanel load={load} /> : null;
+                    })()}
+                  </div>
 
                   {rackHeightFor(upNow.lifter, lift) !== null && (
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-2 text-sm text-muted-foreground">
                       Rack {rackHeightFor(upNow.lifter, lift)}
                     </p>
                   )}
-
-                  {(() => {
-                    const load = loadBar(upNow.weight, state.units);
-                    return load ? (
-                      <BarLoadPanel load={load} className="mt-3" />
-                    ) : null;
-                  })()}
 
                   <div className="mt-4" />
                   {canScore && (
