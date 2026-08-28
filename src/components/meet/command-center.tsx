@@ -32,6 +32,7 @@ import {
   divisionLabel,
   roundOrder,
   divisionsOf,
+  mostSpecificDivision,
   formatBw,
   formatWeight,
   formatWilks,
@@ -146,7 +147,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
   const activeDivisionId =
     divisionOverride && upNowDivisions.some((d) => d.id === divisionOverride)
       ? divisionOverride
-      : (upNow?.lifter.primaryDivisionId ?? null);
+      : ((upNow ? mostSpecificDivision(state, upNow.lifter)?.id : null) ?? null);
   const activeDivision =
     upNowDivisions.find((d) => d.id === activeDivisionId) ?? null;
   const standings = activeDivisionId
@@ -219,14 +220,14 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
             <CardContent className="px-4">
               {upNow ? (
                 <>
-                  <p className="text-2xl leading-tight font-semibold tracking-tight">
-                    {upNow.lifter.name}
-                  </p>
                   <DivisionBadges
                     state={state}
                     lifter={upNow.lifter}
-                    className="mt-1.5"
+                    className="mb-1.5"
                   />
+                  <p className="text-2xl leading-tight font-semibold tracking-tight">
+                    {upNow.lifter.name}
+                  </p>
                   <p className="mt-3 mb-4 text-5xl leading-none font-bold tabular-nums">
                     {upNow.weight}
                     <span className="ml-1.5 text-base font-medium text-muted-foreground">

@@ -138,12 +138,28 @@ export const divisionById = (
 export const primaryDivision = (state: MeetState, lifter: Lifter) =>
   divisionById(state, lifter.primaryDivisionId);
 
-/** Every division a lifter places in, in award order. */
+/**
+ * Every division a lifter places in, most specific first.
+ *
+ * Open holds every lifter in the class, so it identifies nobody; the age band
+ * is the narrower field and the one a lifter is likelier to place in. Ordering
+ * by specificity means the default standings are the meaningful ones.
+ */
 export const divisionsOf = (state: MeetState, lifter: Lifter): DivisionRef[] =>
   lifter.divisionIds
     .map((id) => divisionById(state, id))
     .filter((d): d is DivisionRef => d !== null)
-    .sort((a, b) => a.orderIndex - b.orderIndex);
+    .sort(
+      (a, b) =>
+        Number(a.ageCategory === "open") - Number(b.ageCategory === "open") ||
+        a.orderIndex - b.orderIndex,
+    );
+
+/** The narrowest division a lifter is in, which is the one worth defaulting to. */
+export const mostSpecificDivision = (
+  state: MeetState,
+  lifter: Lifter,
+): DivisionRef | null => divisionsOf(state, lifter)[0] ?? null;
 
 /**
  * "masters_1" as a scoreboard reads "Masters 1". The full USAPL ladder, so a
