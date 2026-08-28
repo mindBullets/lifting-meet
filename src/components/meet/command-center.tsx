@@ -193,9 +193,13 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           )}
         </main>
 
-        <aside className="flex w-full shrink-0 flex-col gap-3 xl:w-[340px]">
+        {/* Stacked on a phone, the rail comes first: NOW, then UP NEXT, then
+            STANDINGS, with the grid below as reference. Side by side on a
+            laptop the grid leads and the rail reads top to bottom as NOW,
+            STANDINGS, UP NEXT. Ordering, not duplication. */}
+        <aside className="order-first flex w-full shrink-0 flex-col gap-3 xl:order-none xl:w-[340px]">
           {/* NOW */}
-          <Card className="border-platform-border bg-platform-soft/50 gap-3 py-4">
+          <Card className="order-1 border-platform-border bg-platform-soft/50 gap-3 py-4">
             <CardHeader className="px-4">
               <RailTitle>
                 Now{round !== null ? ` · Round ${round + 1}` : ""}
@@ -243,7 +247,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           </Card>
 
           {/* STANDINGS */}
-          <Card className="gap-3 py-4">
+          <Card className="order-3 gap-3 py-4 xl:order-2">
             <CardHeader className="px-4">
               <RailTitle>
                 Standings{activeDivision ? ` · ${activeDivision.label}` : ""}
@@ -307,7 +311,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           </Card>
 
           {/* UP NEXT */}
-          <Card className="gap-3 py-4">
+          <Card className="order-2 gap-3 py-4 xl:order-3">
             <CardHeader className="px-4">
               <RailTitle>Up next</RailTitle>
             </CardHeader>
