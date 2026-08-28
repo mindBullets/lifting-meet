@@ -7,6 +7,12 @@ import { AttemptGrid, type RowVM } from "@/components/meet/attempt-grid";
 import { CellActions, type Anchor } from "@/components/meet/cell-actions";
 import { StaffBar } from "@/components/meet/staff-bar";
 import {
+  EMPTY_FILTER,
+  GridFilters,
+  type GridFilter,
+  isFiltering,
+} from "@/components/meet/grid-filters";
+import {
   CategoryBadge,
   DivisionBadges,
 } from "@/components/meet/division-badges";
@@ -103,6 +109,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
   // when the platform moves to someone else the override stops matching and the
   // rail falls back to their primary on its own.
   const [divisionOverride, setDivisionOverride] = useState<string | null>(null);
+  const [filter, setFilter] = useState<GridFilter>(EMPTY_FILTER);
 
   const lift = state.currentLift;
   const round = useMemo(() => currentRound(state), [state]);
@@ -110,9 +117,37 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
   const upNext = useMemo(() => getUpNext(state), [state]);
   const last = lastLogged(state);
 
+  const ordered = useMemo(() => roundOrder(state), [state]);
+
+  /**
+   * Applied to the rows alone. Up-now, up-next and the standings all derive
+   * from the meet, so a hidden lifter still lifts when their turn comes.
+   */
+  const visible = useMemo(() => {
+    const q = filter.query.trim().toLowerCase();
+    return ordered.filter((lifter) => {
+      if (q) {
+        const haystack = [
+          lifter.name,
+          ...divisionsOf(state, lifter).map((d) => `${categoryLabel(d)} ${d.label}`),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      if (filter.result === "all") return true;
+
+      const attempts = lifter.lifts[lift];
+      if (filter.result === "pending") {
+        return attempts.some((a) => a.weight !== null && a.result === null);
+      }
+      return attempts.some((a) => a.result === filter.result);
+    });
+  }, [ordered, state, lift, filter]);
+
   const rows: RowVM[] = useMemo(
     () =>
-      roundOrder(state).map((lifter) => ({
+      visible.map((lifter) => ({
         id: lifter.id,
         name: lifter.name,
         bw: lifter.bw,
@@ -130,7 +165,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           selected: selection?.lifterId === lifter.id && selection.index === i,
         })),
       })),
-    [state, lift, upNow, selection],
+    [visible, state, lift, upNow, selection],
   );
 
   const closeSelection = useCallback(() => setSelection(null), []);
@@ -219,14 +254,26 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
               )}
             </p>
           )}
+          {/* A view control, not a write. Staff are who will use it, but a
+              spectator looking for one name costs nothing and it is one less
+              path that only exists when signed in. */}
+          <GridFilters
+            filter={filter}
+            onChange={setFilter}
+            shown={visible.length}
+            total={ordered.length}
+          />
+
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             {rows.length ? (
               <AttemptGrid rows={rows} lift={lift} onSelect={handleSelect} />
             ) : (
               <p className="px-5 py-8 text-sm text-muted-foreground">
-                {currentFlight(state)
-                  ? "Nobody is in this flight yet."
-                  : "This platform has no flight selected."}
+                {isFiltering(filter)
+                  ? "No athlete in this flight matches the filter."
+                  : currentFlight(state)
+                    ? "Nobody is in this flight yet."
+                    : "This platform has no flight selected."}
               </p>
             )}
           </div>
