@@ -118,40 +118,21 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
   const last = lastLogged(state);
 
   const ordered = useMemo(() => roundOrder(state), [state]);
-
-  /**
-   * Applied to the rows alone. Up-now, up-next and the standings all derive
-   * from the meet, so a hidden lifter still lifts when their turn comes.
-   */
-  const visible = useMemo(() => {
-    const q = filter.query.trim().toLowerCase();
-    return ordered.filter((lifter) => {
-      if (q) {
-        const haystack = [
-          lifter.name,
-          ...divisionsOf(state, lifter).map((d) => `${categoryLabel(d)} ${d.label}`),
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      if (filter.result === "all") return true;
-
-      const attempts = lifter.lifts[lift];
-      if (filter.result === "pending") {
-        return attempts.some((a) => a.weight !== null && a.result === null);
-      }
-      return attempts.some((a) => a.result === filter.result);
-    });
-  }, [ordered, state, lift, filter]);
+  const [counts, setCounts] = useState({ shown: 0, total: 0 });
+  const onVisibleCount = useCallback(
+    (shown: number, total: number) => setCounts({ shown, total }),
+    [],
+  );
 
   const rows: RowVM[] = useMemo(
     () =>
-      visible.map((lifter) => ({
+      ordered.map((lifter) => ({
         id: lifter.id,
         name: lifter.name,
         bw: lifter.bw,
-        division: divisionLabel(state, lifter),
+        division: divisionsOf(state, lifter)
+          .map((d) => categoryLabel(d))
+          .join(" "),
         divisionBadges: <DivisionBadges state={state} lifter={lifter} />,
         best: bestFor(lifter, lift),
         total: totalFor(lifter),
@@ -165,7 +146,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           selected: selection?.lifterId === lifter.id && selection.index === i,
         })),
       })),
-    [visible, state, lift, upNow, selection],
+    [ordered, state, lift, upNow, selection],
   );
 
   const closeSelection = useCallback(() => setSelection(null), []);
@@ -260,13 +241,20 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           <GridFilters
             filter={filter}
             onChange={setFilter}
-            shown={visible.length}
-            total={ordered.length}
+            shown={counts.shown}
+            total={counts.total}
           />
 
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            {rows.length ? (
-              <AttemptGrid rows={rows} lift={lift} onSelect={handleSelect} />
+            {rows.length && (counts.shown > 0 || !isFiltering(filter)) ? (
+              <AttemptGrid
+                rows={rows}
+                lift={lift}
+                onSelect={handleSelect}
+                globalFilter={filter.query}
+                resultFilter={filter.result}
+                onVisibleCount={onVisibleCount}
+              />
             ) : (
               <p className="px-5 py-8 text-sm text-muted-foreground">
                 {isFiltering(filter)
