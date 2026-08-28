@@ -183,6 +183,18 @@ const AGE_LABELS: Record<string, string> = {
   masters_7: "Masters 7",
 };
 
+/**
+ * A category badge, named for the board it stands for.
+ *
+ * Open is the only one that needs the sex spelled out. The age bands sit beside
+ * a class badge that already carries the W or M, but "Open" alone reads as one
+ * pooled division when it is two.
+ */
+export const categoryLabel = (d: DivisionRef): string =>
+  d.ageCategory === "open"
+    ? `${d.sex === "f" ? "W" : "M"} Open`
+    : ageLabel(d.ageCategory);
+
 export const ageLabel = (category: string): string =>
   AGE_LABELS[category] ??
   category.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());

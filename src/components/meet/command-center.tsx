@@ -26,8 +26,8 @@ import {
   type MeetState,
   type Standing,
   attemptLabel,
-  ageLabel,
   bestFor,
+  categoryLabel,
   currentFlight,
   currentRound,
   divisionLabel,
@@ -315,7 +315,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                     className="focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
                     <CategoryBadge
-                      label={ageLabel(d.ageCategory)}
+                      label={categoryLabel(d)}
                       active={d.id === activeDivisionId}
                     />
                   </button>
@@ -371,11 +371,6 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                 <>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{upNext.lifter.name}</p>
-                    <DivisionBadges
-                      state={state}
-                      lifter={upNext.lifter}
-                      className="mt-1"
-                    />
                   </div>
                   <p className="text-xl font-semibold tabular-nums">
                     {upNext.weight}

@@ -5,7 +5,7 @@ import {
   type DivisionRef,
   type Lifter,
   type MeetState,
-  ageLabel,
+  categoryLabel,
   divisionsOf,
   primaryDivision,
   weightClass,
@@ -82,7 +82,7 @@ export function DivisionBadges({
     <span className={cn("inline-flex flex-wrap items-center gap-1", className)}>
       {primary && <ClassBadge code={weightClass(primary)} />}
       {divisions.map((d: DivisionRef) => (
-        <CategoryBadge key={d.id} label={ageLabel(d.ageCategory)} />
+        <CategoryBadge key={d.id} label={categoryLabel(d)} />
       ))}
     </span>
   );
