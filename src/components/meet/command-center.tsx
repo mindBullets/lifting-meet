@@ -89,12 +89,15 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
 
   const handleSelect = useCallback(
     (lifterId: string, index: AttemptIndex, anchor: Anchor) =>
+      !canScore
+        ? undefined
+        :
       setSelection((currentSel) =>
         currentSel?.lifterId === lifterId && currentSel.index === index
           ? null
           : { lifterId, index, anchor },
       ),
-    [],
+    [canScore],
   );
 
   const logAt = useCallback(
@@ -148,30 +151,29 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
       <div className="flex flex-1 flex-col gap-4 p-4 xl:flex-row">
         <main className="min-w-0 flex-1">
           {!canScore && !meetRole.loading && (
-            <p className="mb-3 rounded-lg border border-platform-border bg-platform-soft px-3 py-2 text-sm">
+            <p className="mb-3 text-xs text-muted-foreground">
               {meetRole.role === "anonymous" ? (
                 <>
-                  You are watching, not scoring.{" "}
-                  <Link href="/sign-in" className="font-medium underline">
+                  Viewing only.{" "}
+                  <Link href="/sign-in" className="underline">
                     Sign in
                   </Link>{" "}
-                  to log attempts.
+                  to score.
                 </>
               ) : (
-                <>
-                  Your account is not staff on this meet, so scoring is off. Ask
-                  whoever owns it to add you.
-                </>
+                "Viewing only. Your account is not staff on this meet."
               )}
             </p>
           )}
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <AttemptGrid rows={rows} lift={lift} onSelect={handleSelect} />
           </div>
-          <p className="mt-2 px-1 text-xs text-muted-foreground">
-            Tap any attempt to select it. Pending attempts open weight and result
-            controls.
-          </p>
+          {canScore && (
+            <p className="mt-2 px-1 text-xs text-muted-foreground">
+              Tap any attempt to select it. Pending attempts open weight and
+              result controls.
+            </p>
+          )}
         </main>
 
         <aside className="flex w-full shrink-0 flex-col gap-3 xl:w-[340px]">
@@ -197,18 +199,20 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                       lb
                     </span>
                   </p>
-                  <div className="flex gap-2">
-                    <GoodLiftButton
-                      disabled={!canScore}
-                      onClick={() =>
-                        logAt(upNow.lifter.id, upNow.attempt, "good")
-                      }
-                    />
-                    <NoLiftButton
-                      disabled={!canScore}
-                      onClick={() => logAt(upNow.lifter.id, upNow.attempt, "no")}
-                    />
-                  </div>
+                  {canScore && (
+                    <div className="flex gap-2">
+                      <GoodLiftButton
+                        onClick={() =>
+                          logAt(upNow.lifter.id, upNow.attempt, "good")
+                        }
+                      />
+                      <NoLiftButton
+                        onClick={() =>
+                          logAt(upNow.lifter.id, upNow.attempt, "no")
+                        }
+                      />
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="py-4 text-sm text-muted-foreground">

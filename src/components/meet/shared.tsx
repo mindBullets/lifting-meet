@@ -242,13 +242,15 @@ export function MeetFooter({
 }) {
   return (
     <footer className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
-      <Link
-        href="/check-in"
-        className="hover:text-foreground hover:underline"
-        title="Import the sign-up sheet and weigh lifters in."
-      >
-        Check-in
-      </Link>
+      {canScore && (
+        <Link
+          href="/check-in"
+          className="hover:text-foreground hover:underline"
+          title="Import the sign-up sheet and weigh lifters in."
+        >
+          Check-in
+        </Link>
+      )}
       <Link
         href="/live"
         target="_blank"
@@ -264,16 +266,18 @@ export function MeetFooter({
       >
         Archived versions
       </Link>
-      <Button
-        variant="ghost"
-        size="xs"
-        onClick={onUndo}
-        disabled={!undoLabel || !canScore}
-        className="text-muted-foreground"
-      >
-        <Undo2 aria-hidden />
-        {undoLabel ? `Undo ${undoLabel}` : "Nothing to undo"}
-      </Button>
+      {canScore && (
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={onUndo}
+          disabled={!undoLabel}
+          className="text-muted-foreground"
+        >
+          <Undo2 aria-hidden />
+          {undoLabel ? `Undo ${undoLabel}` : "Nothing to undo"}
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="xs"
