@@ -58,6 +58,8 @@ export type RowVM = {
   bw: number | null;
   division: string;
   attempts: AttemptVM[];
+  /** Rack pin for the lift on the board; null for deadlift. */
+  rack: number | null;
   best: number | null;
   total: number | null;
   wilks: number | null;
@@ -70,6 +72,7 @@ export type RowVM = {
  */
 function widthFor(id: string): string {
   if (id === "division") return "w-[196px]";
+  if (id === "rack") return "w-[64px] text-center";
   if (id === "best") return "w-[92px] text-center";
   if (id === "total") return "w-[80px] text-center";
   if (id === "wilks") return "w-[104px] text-center";
@@ -166,6 +169,17 @@ export function AttemptGrid({
         cell: ({ row }) => (
           <span className="tabular-nums text-muted-foreground">
             {formatBw(row.original.bw)}
+          </span>
+        ),
+      }),
+      // Read out before the bar is loaded, so it sits with the athlete rather
+      // than among the numbers that change.
+      helper.accessor("rack", {
+        id: "rack",
+        header: "Rack",
+        cell: ({ row }) => (
+          <span className="tabular-nums text-muted-foreground">
+            {row.original.rack ?? "—"}
           </span>
         ),
       }),

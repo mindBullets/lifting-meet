@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.5"
   }
   graphql_public: {
     Tables: {
@@ -173,6 +173,8 @@ export type Database = {
           id: string
           lot_number: number | null
           meet_id: string
+          rack_height_bench: number | null
+          rack_height_squat: number | null
           status: string
           updated_at: string
         }
@@ -185,6 +187,8 @@ export type Database = {
           id?: string
           lot_number?: number | null
           meet_id: string
+          rack_height_bench?: number | null
+          rack_height_squat?: number | null
           status?: string
           updated_at?: string
         }
@@ -197,6 +201,8 @@ export type Database = {
           id?: string
           lot_number?: number | null
           meet_id?: string
+          rack_height_bench?: number | null
+          rack_height_squat?: number | null
           status?: string
           updated_at?: string
         }
@@ -494,6 +500,15 @@ export type Database = {
         Returns: Json
       }
       assign_divisions: { Args: { p_entry_id: string }; Returns: Json }
+      ensure_division: {
+        Args: {
+          p_age_category: string
+          p_ceiling_kg: number
+          p_meet_id: string
+          p_sex: string
+        }
+        Returns: string
+      }
       import_entry: {
         Args: {
           p_birth_date?: string
@@ -517,6 +532,18 @@ export type Database = {
       set_platform_focus: {
         Args: { p_flight_id?: string; p_lift?: string; p_platform_id: string }
         Returns: Json
+      }
+      set_rack_height: {
+        Args: { p_entry_id: string; p_height: number; p_lift: string }
+        Returns: Json
+      }
+      weight_class_ceiling_kg: {
+        Args: { p_bodyweight_lb: number; p_sex: string }
+        Returns: number
+      }
+      weight_class_code: {
+        Args: { p_ceiling_kg: number; p_sex: string }
+        Returns: string
       }
     }
     Enums: {

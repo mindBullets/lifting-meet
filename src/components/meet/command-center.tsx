@@ -6,6 +6,8 @@ import { useMeet } from "@/hooks/use-meet";
 import { AttemptGrid, type RowVM } from "@/components/meet/attempt-grid";
 import { CellActions, type Anchor } from "@/components/meet/cell-actions";
 import { StaffBar } from "@/components/meet/staff-bar";
+import { BarLoadPanel } from "@/components/meet/bar-load";
+import { loadBar } from "@/lib/bar";
 import {
   CategoryBadge,
   DivisionBadges,
@@ -30,6 +32,7 @@ import {
   currentFlight,
   currentRound,
   divisionLabel,
+  rackHeightFor,
   roundOrder,
   divisionsOf,
   mostSpecificDivision,
@@ -122,6 +125,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           .map((d) => categoryLabel(d))
           .join(" "),
         divisionBadges: <DivisionBadges state={state} lifter={lifter} />,
+        rack: rackHeightFor(lifter, lift),
         best: bestFor(lifter, lift),
         total: totalFor(lifter),
         wilks: wilksFor(state, lifter),
@@ -259,20 +263,30 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
             <CardContent className="px-4">
               {upNow ? (
                 <>
-                  <DivisionBadges
-                    state={state}
-                    lifter={upNow.lifter}
-                    className="mb-1.5"
-                  />
                   <p className="text-2xl leading-tight font-semibold tracking-tight">
                     {upNow.lifter.name}
                   </p>
-                  <p className="mt-3 mb-4 text-5xl leading-none font-bold tabular-nums">
+                  <p className="mt-3 text-5xl leading-none font-bold tabular-nums">
                     {upNow.weight}
                     <span className="ml-1.5 text-base font-medium text-muted-foreground">
-                      lb
+                      {state.units}
                     </span>
                   </p>
+
+                  {rackHeightFor(upNow.lifter, lift) !== null && (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Rack {rackHeightFor(upNow.lifter, lift)}
+                    </p>
+                  )}
+
+                  {(() => {
+                    const load = loadBar(upNow.weight, state.units);
+                    return load ? (
+                      <BarLoadPanel load={load} className="mt-3" />
+                    ) : null;
+                  })()}
+
+                  <div className="mt-4" />
                   {canScore && (
                     <div className="flex gap-2">
                       <GoodLiftButton

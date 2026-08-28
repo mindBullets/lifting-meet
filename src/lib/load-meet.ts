@@ -44,6 +44,8 @@ type EntryRow = {
   display_name: string;
   bodyweight: number | string | null;
   lot_number: number | null;
+  rack_height_squat: number | null;
+  rack_height_bench: number | null;
   flight_id: string;
   entry_divisions: { division_id: string; is_primary: boolean }[];
   attempts: AttemptRow[];
@@ -52,6 +54,7 @@ type EntryRow = {
 type MeetRow = {
   id: string;
   name: string;
+  units: "lb" | "kg";
   platforms: {
     id: string;
     name: string;
@@ -79,12 +82,13 @@ type MeetRow = {
  * expression, not SQL.
  */
 const SELECT = `
-  id, name,
+  id, name, units,
   platforms ( id, name, number, current_flight_id, current_lift ),
   flights!meet_id ( id, name, order_index, platform_id ),
   divisions ( id, code, label, sex, weight_class_max, age_category, order_index ),
   entries (
     id, display_name, bodyweight, lot_number, flight_id,
+    rack_height_squat, rack_height_bench,
     entry_divisions ( division_id, is_primary ),
     attempts ( id, lift, attempt_number, weight, result, logged_at )
   )
@@ -140,6 +144,10 @@ function toLifter(row: EntryRow): Lifter {
     bw: num(row.bodyweight),
     flightId: row.flight_id,
     lot: row.lot_number,
+    rackHeight: {
+      squat: row.rack_height_squat,
+      bench: row.rack_height_bench,
+    },
     divisionIds: row.entry_divisions.map((d) => d.division_id),
     primaryDivisionId: primary?.division_id ?? null,
     lifts: toLifts(row.attempts),
@@ -207,6 +215,7 @@ function toState(row: MeetRow, view: MeetView = {}): MeetState {
   return {
     meetId: row.id,
     meetName: row.name,
+    units: row.units,
     platforms,
     flights,
     platformId: platform?.id ?? null,

@@ -3,6 +3,8 @@
 // reads is computed here, once, so a rule like "a tie goes to the lower
 // bodyweight" cannot drift between the laptop and the projection screen.
 
+import type { Units } from "@/lib/bar";
+
 export const LIFTS = ["squat", "bench", "deadlift"] as const;
 export type LiftKey = (typeof LIFTS)[number];
 
@@ -76,6 +78,8 @@ export type Lifter = {
   flightId: string;
   /** Drawn at weigh-in. The tiebreak within a round. */
   lot: number | null;
+  /** Rack pin for squat and bench. Deadlift has no rack. */
+  rackHeight: { squat: number | null; bench: number | null };
   /** Null until weigh-in. */
   bw: number | null;
   /**
@@ -100,6 +104,13 @@ export type LogEntry = {
 export type MeetState = {
   meetId: string;
   meetName: string;
+  /**
+   * The unit the meet is run in. Weights are stored as entered and never
+   * converted: a meet is announced, judged and recorded in one unit, and
+   * reinterpreting a stored 140 as kilograms would change a lifter's total
+   * from the number the room heard.
+   */
+  units: Units;
   /**
    * Platforms run independently: one can be on its third squat flight while
    * another has moved to bench. So the pointer to what is happening now belongs
@@ -681,6 +692,10 @@ export function formatClock(iso: string | null): string {
 }
 
 export const formatWeight = (w: number | null) => (w === null ? "—" : String(w));
+
+/** The rack pin for the lift on the board. Deadlift has no rack. */
+export const rackHeightFor = (lifter: Lifter, lift: LiftKey): number | null =>
+  lift === "deadlift" ? null : lifter.rackHeight[lift];
 
 export const formatBw = (bw: number | null) =>
   bw === null ? "—" : bw.toFixed(1);
