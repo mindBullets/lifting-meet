@@ -45,6 +45,8 @@ export type AttemptVM = {
 export type RowVM = {
   id: string;
   name: string;
+  /** Rendered by the page, which has the meet state the badges need. */
+  divisionBadges: React.ReactNode;
   bw: number | null;
   division: string;
   attempts: AttemptVM[];
@@ -65,7 +67,7 @@ const HIDDEN = new Set(["bw"]);
  * cannot silently shift the widths of its neighbours.
  */
 function widthFor(id: string): string {
-  if (id === "division") return "w-[92px]";
+  if (id === "division") return "w-[196px]";
   if (id === "best") return "w-[92px] text-center";
   if (id === "total") return "w-[80px] text-center";
   if (id === "wilks") return "w-[104px] text-center";
@@ -148,9 +150,7 @@ export function AttemptGrid({
       helper.accessor("division", {
         id: "division",
         header: "Div",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.division}</span>
-        ),
+        cell: ({ row }) => row.original.divisionBadges,
       }),
       // Kept, not deleted. Bodyweight is still read from the row and still
       // feeds the Wilks score; it is only withheld from the board, where it

@@ -149,6 +149,32 @@ export const divisionsOf = (state: MeetState, lifter: Lifter): DivisionRef[] =>
     .sort((a, b) => a.orderIndex - b.orderIndex);
 
 /**
+ * "masters_1" as a scoreboard reads "Masters 1". The full USAPL ladder, so a
+ * category never falls through to its raw key.
+ */
+const AGE_LABELS: Record<string, string> = {
+  open: "Open",
+  youth_1: "Youth 1",
+  youth_2: "Youth 2",
+  youth_3: "Youth 3",
+  teen_1: "Teen 1",
+  teen_2: "Teen 2",
+  teen_3: "Teen 3",
+  junior: "Junior",
+  masters_1: "Masters 1",
+  masters_2: "Masters 2",
+  masters_3: "Masters 3",
+  masters_4: "Masters 4",
+  masters_5: "Masters 5",
+  masters_6: "Masters 6",
+  masters_7: "Masters 7",
+};
+
+export const ageLabel = (category: string): string =>
+  AGE_LABELS[category] ??
+  category.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
  * What the grid's narrow division column shows: the lifter's weight class, plus
  * a count when they place in more than one division. Every division a lifter is
  * in shares the same weight class, so the class is the stable part and the

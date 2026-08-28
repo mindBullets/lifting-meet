@@ -6,6 +6,11 @@ import { useMeet } from "@/hooks/use-meet";
 import { AttemptGrid, type RowVM } from "@/components/meet/attempt-grid";
 import { CellActions, type Anchor } from "@/components/meet/cell-actions";
 import { StaffBar } from "@/components/meet/staff-bar";
+import {
+  CategoryBadge,
+  ClassBadge,
+  DivisionBadges,
+} from "@/components/meet/division-badges";
 import { FlightBar } from "@/components/meet/flight-bar";
 import { useMeetRole } from "@/hooks/use-meet-role";
 import {
@@ -20,6 +25,7 @@ import {
   type AttemptIndex,
   type MeetState,
   attemptLabel,
+  ageLabel,
   bestFor,
   currentFlight,
   currentRound,
@@ -35,6 +41,7 @@ import {
   lastLogged,
   standingsFor,
   totalFor,
+  weightClass,
   wilksFor,
 } from "@/lib/meet";
 
@@ -79,6 +86,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
         name: lifter.name,
         bw: lifter.bw,
         division: divisionLabel(state, lifter),
+        divisionBadges: <DivisionBadges state={state} lifter={lifter} />,
         best: bestFor(lifter, lift),
         total: totalFor(lifter),
         wilks: wilksFor(state, lifter),
@@ -214,11 +222,11 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                   <p className="text-2xl leading-tight font-semibold tracking-tight">
                     {upNow.lifter.name}
                   </p>
-                  <p className="text-sm text-muted-foreground">
-                    {attemptLabel(upNow.lift, upNow.attempt)} ·{" "}
-                    {divisionLabel(state, upNow.lifter)} ·{" "}
-                    {formatBw(upNow.lifter.bw)} lb
-                  </p>
+                  <DivisionBadges
+                    state={state}
+                    lifter={upNow.lifter}
+                    className="mt-1.5"
+                  />
                   <p className="mt-3 mb-4 text-5xl leading-none font-bold tabular-nums">
                     {upNow.weight}
                     <span className="ml-1.5 text-base font-medium text-muted-foreground">
@@ -252,14 +260,17 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           {/* STANDINGS */}
           <Card className="order-3 gap-3 py-4">
             <CardHeader className="px-4">
-              <RailTitle>
-                Standings{activeDivision ? ` · ${activeDivision.label}` : ""}
-              </RailTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <RailTitle>Standings</RailTitle>
+                {activeDivision && (
+                  <ClassBadge code={weightClass(activeDivision)} />
+                )}
+              </div>
             </CardHeader>
             <CardContent className="px-4">
               {/* A lifter places in Open and, when one applies, an age band. The
                   same total can rank differently in each, so both are reachable. */}
-              {upNowDivisions.length > 1 && (
+              {upNowDivisions.length > 0 && (
                 <div className="mb-3 flex flex-wrap gap-1.5">
                   {upNowDivisions.map((d) => (
                     <button
@@ -267,14 +278,12 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                       type="button"
                       onClick={() => setDivisionOverride(d.id)}
                       aria-pressed={d.id === activeDivisionId}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-                        d.id === activeDivisionId
-                          ? "border-foreground/30 bg-muted font-medium text-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted/60",
-                      )}
+                      className="focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                     >
-                      {d.ageCategory === "open" ? "Open" : d.label}
+                      <CategoryBadge
+                        label={ageLabel(d.ageCategory)}
+                        active={d.id === activeDivisionId}
+                      />
                     </button>
                   ))}
                 </div>
@@ -326,10 +335,11 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                 <>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{upNext.lifter.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {attemptLabel(upNext.lift, upNext.attempt)} ·{" "}
-                      {divisionLabel(state, upNext.lifter)}
-                    </p>
+                    <DivisionBadges
+                      state={state}
+                      lifter={upNext.lifter}
+                      className="mt-1"
+                    />
                   </div>
                   <p className="text-xl font-semibold tabular-nums">
                     {upNext.weight}
