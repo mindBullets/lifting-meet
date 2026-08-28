@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabaseBrowser } from "@/lib/supabase";
 import {
@@ -11,6 +12,7 @@ import {
   LIFT_LABEL,
   flightsOnPlatform,
   isViewingLive,
+  shortName,
 } from "@/lib/meet";
 
 /**
@@ -51,6 +53,15 @@ function Field({
         {children}
       </select>
     </label>
+  );
+}
+
+function LiveTag() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-no px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase">
+      <Radio className="size-3" aria-hidden />
+      Live
+    </span>
   );
 }
 
@@ -106,7 +117,7 @@ export function FlightBar({
       >
         {state.platforms.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}
+            {p.number}
           </option>
         ))}
       </Field>
@@ -119,13 +130,14 @@ export function FlightBar({
         {flights.length === 0 && <option value="">None</option>}
         {flights.map((f) => (
           <option key={f.id} value={f.id}>
-            {/* Named in the closed control, so browsing never hides where the
-                meet actually is. */}
-            {f.name}
-            {f.id === state.liveFlightId ? " · live" : ""}
+            {shortName(f.name)}
           </option>
         ))}
       </Field>
+
+      {/* Exact complement of the notice below: either this is what is on the
+          platform, or it says so. Never both, never neither. */}
+      {viewingLive && <LiveTag />}
 
       <Field
         label="Lift"
@@ -135,7 +147,6 @@ export function FlightBar({
         {LIFTS.map((lift: LiftKey) => (
           <option key={lift} value={lift}>
             {LIFT_LABEL[lift]}
-            {lift === state.liveLift ? " · live" : ""}
           </option>
         ))}
       </Field>

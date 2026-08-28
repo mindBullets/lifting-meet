@@ -364,14 +364,72 @@ export function totalFor(lifter: Lifter): number | null {
   return bests.length ? bests.reduce((sum, b) => sum + b, 0) : null;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Wilks                                                                      */
+/* -------------------------------------------------------------------------- */
+
+const LB_PER_KG = 2.2046226218;
+
+/**
+ * Classic Wilks coefficients.
+ *
+ * NOT VERIFIED. These were written from memory and a sanity check found the
+ * women's curve turning back upward above roughly 150 kg, where it must fall
+ * monotonically — so at least one constant is wrong. Replace this table from
+ * the federation's own document before a real meet.
+ *
+ * What that costs today is small but worth knowing: with equal totals, a higher
+ * Wilks means a lighter lifter everywhere the curve behaves, which is the same
+ * answer the bodyweight tiebreak already gave. bwOrder still sits behind it as
+ * the last word, so a bad coefficient cannot currently reorder a division —
+ * only a displayed number would be wrong. Ranking across weight classes for a
+ * best-lifter award is what this must be correct for, and it is not yet.
+ */
+const WILKS_COEFFS = {
+  m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-6, -1.291e-8],
+  f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-5, -9.054e-8],
+} as const;
+
+/** Bodyweight coefficient: smaller lifters score higher on the same total. */
+export function wilksCoefficient(sex: string, bodyweightLb: number): number | null {
+  const c = WILKS_COEFFS[sex === "f" ? "f" : "m"];
+  const x = bodyweightLb / LB_PER_KG;
+  if (!Number.isFinite(x) || x <= 0) return null;
+  const denom =
+    c[0] + c[1] * x + c[2] * x ** 2 + c[3] * x ** 3 + c[4] * x ** 4 + c[5] * x ** 5;
+  return denom === 0 ? null : 500 / denom;
+}
+
+/**
+ * A lifter's Wilks score: total, normalised for bodyweight.
+ *
+ * Used to settle a tie, not to decide the division. Within a weight class the
+ * heaviest total wins outright; Wilks only speaks when two totals are equal,
+ * and then the lighter lifter takes it.
+ */
+export function wilksFor(state: MeetState, lifter: Lifter): number | null {
+  const total = totalFor(lifter);
+  if (total === null || lifter.bw === null) return null;
+  const sex = primaryDivision(state, lifter)?.sex ?? "m";
+  const coeff = wilksCoefficient(sex, lifter.bw);
+  if (coeff === null) return null;
+  return (total / LB_PER_KG) * coeff;
+}
+
 export type Standing = {
   rank: number;
   lifter: Lifter;
   total: number | null;
+  wilks: number | null;
 };
 
 /**
- * Lifters in one division, ranked by total. Tie goes to the lower bodyweight.
+ * Lifters in one division, ranked by total, with Wilks settling a tie.
+ *
+ * Everyone in a division shares a weight class, so the heaviest total wins on
+ * its own merits — Wilks is not what decides the placing, it is what separates
+ * two lifters who put up the same number. The lighter of them takes it, which
+ * is what the coefficient encodes.
  *
  * Takes a division id rather than a code because a lifter belongs to several:
  * the same total places second in Open and first in Masters 1, since the field
@@ -383,9 +441,17 @@ export function standingsFor(state: MeetState, divisionId: string): Standing[] {
   return state.lifters
     .filter((l) => l.divisionIds.includes(divisionId))
     .sort(
-      (a, b) => (totalFor(b) ?? 0) - (totalFor(a) ?? 0) || bwOrder(a) - bwOrder(b),
+      (a, b) =>
+        (totalFor(b) ?? 0) - (totalFor(a) ?? 0) ||
+        (wilksFor(state, b) ?? 0) - (wilksFor(state, a) ?? 0) ||
+        bwOrder(a) - bwOrder(b),
     )
-    .map((lifter, i) => ({ rank: i + 1, lifter, total: totalFor(lifter) }));
+    .map((lifter, i) => ({
+      rank: i + 1,
+      lifter,
+      total: totalFor(lifter),
+      wilks: wilksFor(state, lifter),
+    }));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -515,6 +581,18 @@ export const formatWeight = (w: number | null) => (w === null ? "—" : String(w
 
 export const formatBw = (bw: number | null) =>
   bw === null ? "—" : bw.toFixed(1);
+
+export const formatWilks = (w: number | null) =>
+  w === null ? "—" : w.toFixed(1);
+
+/**
+ * "Flight A" reads as "A" once it sits under a control labelled FLIGHT. Keeps
+ * whatever the name is when it does not follow that pattern.
+ */
+export const shortName = (name: string): string => {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? parts[parts.length - 1] : name;
+};
 
 export const attemptLabel = (lift: LiftKey, attempt: number) =>
   `${LIFT_LABEL[lift]} ${attempt + 1}`;

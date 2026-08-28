@@ -28,6 +28,7 @@ import {
   divisionsOf,
   formatBw,
   formatWeight,
+  formatWilks,
   getUpNext,
   getUpNow,
   isUpNow,
@@ -291,8 +292,11 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                       <span className="min-w-0 flex-1 truncate">
                         {s.lifter.name}
                       </span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {formatBw(s.lifter.bw)}
+                      <span
+                        className="text-xs text-muted-foreground tabular-nums"
+                        title={`Wilks · ${formatBw(s.lifter.bw)} lb`}
+                      >
+                        {formatWilks(s.wilks)}
                       </span>
                       <span className="w-12 shrink-0 text-right font-semibold tabular-nums">
                         {formatWeight(s.total)}
