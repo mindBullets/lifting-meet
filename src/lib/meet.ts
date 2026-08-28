@@ -26,6 +26,11 @@ export type Attempt = {
   id: string;
   weight: number | null;
   result: AttemptResult;
+  /**
+   * When it was judged. This is the record of the order the room actually
+   * lifted in, which is what locks the board once an attempt is taken.
+   */
+  loggedAt: string | null;
 };
 
 export type DivisionRef = {
@@ -249,6 +254,62 @@ export function getQueue(state: MeetState): QueueItem[] {
       bwOrder(a.lifter) - bwOrder(b.lifter) ||
       a.lifter.name.localeCompare(b.lifter.name),
   );
+}
+
+/**
+ * The order the board shows for the round on the bar.
+ *
+ * Ascending by this round's weight — the order lifters will be called — but
+ * only for attempts still to come. Once an attempt has been judged its place is
+ * a record of what happened, so it is held by the moment it was judged and
+ * nothing later can move it: not a corrected weight on an earlier attempt, not
+ * a change further down the round. Lifters with nothing declared for the round
+ * sit at the bottom; they are not in it.
+ */
+export function roundOrder(state: MeetState): Lifter[] {
+  const round = currentRound(state);
+  const lifters = liftersInFlight(state);
+
+  // Between rounds there is no order to hold, so fall back to something stable.
+  if (round === null) {
+    return [...lifters].sort(
+      (a, b) => lotOrder(a) - lotOrder(b) || a.name.localeCompare(b.name),
+    );
+  }
+
+  const rank = (l: Lifter) => {
+    const a = l.lifts[state.currentLift][round];
+    if (!a || !isDeclared(a)) return 2; // not in this round
+    return isPending(a) ? 1 : 0; // still to come, or already taken
+  };
+
+  return [...lifters].sort((a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    if (ra !== rb) return ra - rb;
+
+    const aa = a.lifts[state.currentLift][round];
+    const bb = b.lifts[state.currentLift][round];
+
+    // Taken: the clock decides, and it cannot be argued with afterwards.
+    if (ra === 0) {
+      return (
+        (aa?.loggedAt ?? "").localeCompare(bb?.loggedAt ?? "") ||
+        lotOrder(a) - lotOrder(b)
+      );
+    }
+
+    // Still to come: lightest first, exactly as they will be called.
+    if (ra === 1) {
+      return (
+        (aa?.weight ?? 0) - (bb?.weight ?? 0) ||
+        lotOrder(a) - lotOrder(b) ||
+        a.name.localeCompare(b.name)
+      );
+    }
+
+    return lotOrder(a) - lotOrder(b) || a.name.localeCompare(b.name);
+  });
 }
 
 export const getUpNow = (state: MeetState): QueueItem | null =>

@@ -25,8 +25,8 @@ import {
   currentFlight,
   currentRound,
   divisionLabel,
+  roundOrder,
   divisionsOf,
-  liftersInFlight,
   formatBw,
   formatWeight,
   getUpNext,
@@ -72,7 +72,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
 
   const rows: RowVM[] = useMemo(
     () =>
-      liftersInFlight(state).map((lifter) => ({
+      roundOrder(state).map((lifter) => ({
         id: lifter.id,
         name: lifter.name,
         bw: lifter.bw,

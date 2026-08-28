@@ -36,6 +36,7 @@ type AttemptRow = {
   attempt_number: number; // 1-3 in the database, 0-2 in the UI
   weight: number | string | null;
   result: "good" | "no" | null;
+  logged_at: string | null;
 };
 
 type EntryRow = {
@@ -85,7 +86,7 @@ const SELECT = `
   entries (
     id, display_name, bodyweight, lot_number, flight_id,
     entry_divisions ( division_id, is_primary ),
-    attempts ( id, lift, attempt_number, weight, result )
+    attempts ( id, lift, attempt_number, weight, result, logged_at )
   )
 `;
 
@@ -112,6 +113,7 @@ function toLifts(rows: AttemptRow[]): Record<LiftKey, Attempt[]> {
         id: "",
         weight: null,
         result: null,
+        loggedAt: null,
       })),
     ]),
   ) as Record<LiftKey, Attempt[]>;
@@ -123,6 +125,7 @@ function toLifts(rows: AttemptRow[]): Record<LiftKey, Attempt[]> {
       id: row.id,
       weight: num(row.weight),
       result: row.result,
+      loggedAt: row.logged_at,
     };
   }
 
