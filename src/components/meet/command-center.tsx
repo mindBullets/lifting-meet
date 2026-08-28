@@ -160,7 +160,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-4 xl:flex-row">
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0 flex-1 xl:flex-[3]">
           {!canScore && !meetRole.loading && (
             <p className="mb-3 text-xs text-muted-foreground">
               {meetRole.role === "anonymous" ? (
@@ -198,7 +198,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
         {/* The rail always reads now, up next, standings: what is on the bar,
             what follows it, then the board. On a phone it sits above the grid,
             which is reference; side by side the grid leads. */}
-        <aside className="order-first flex w-full shrink-0 flex-col gap-3 xl:order-none xl:w-[340px]">
+        <aside className="order-first flex w-full shrink-0 flex-col gap-3 xl:order-none xl:w-auto xl:flex-[2]">
           {/* NOW */}
           <Card className="order-1 border-platform-border bg-platform-soft/50 gap-3 py-4">
             <CardHeader className="px-4">
