@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import {
   type AttemptIndex,
   type MeetState,
+  type Standing,
   attemptLabel,
   ageLabel,
   bestFor,
@@ -51,6 +52,37 @@ type Selection = {
   index: AttemptIndex;
   anchor: Anchor;
 } | null;
+
+function StandingRow({
+  standing: s,
+  highlight,
+}: {
+  standing: Standing;
+  highlight?: boolean;
+}) {
+  return (
+    <li
+      className={cn(
+        "flex items-baseline gap-2 rounded-md px-2 py-1.5 text-sm",
+        highlight && "bg-muted font-medium",
+      )}
+    >
+      <span className="w-4 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+        {s.rank}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{s.lifter.name}</span>
+      <span
+        className="w-14 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
+        title={`Bodyweight ${formatBw(s.lifter.bw)} lb`}
+      >
+        {formatWilks(s.wilks)}
+      </span>
+      <span className="w-12 shrink-0 text-right font-semibold tabular-nums">
+        {formatWeight(s.total)}
+      </span>
+    </li>
+  );
+}
 
 const RailTitle = ({ children }: { children: React.ReactNode }) => (
   <CardTitle className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
@@ -153,6 +185,10 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
   const standings = activeDivisionId
     ? standingsFor(state, activeDivisionId)
     : [];
+
+  // Null when they are already in the three shown, or not in this division.
+  const outsideTop3 =
+    standings.slice(3).find((s) => s.lifter.id === upNow?.lifter.id) ?? null;
 
   const undoLabel = last
     ? `${state.lifters.find((l) => l.id === last.lifterId)?.name ?? "attempt"} · ${attemptLabel(last.lift, last.attempt)}`
@@ -261,63 +297,62 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
           {/* STANDINGS */}
           <Card className="order-3 gap-3 py-4">
             <CardHeader className="px-4">
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Class and categories on one line: a lifter places in Open and,
+                  when one applies, an age band, and the same total can rank
+                  differently in each. Keeping them together makes it read as
+                  one row of choices rather than a title and a toolbar. */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <RailTitle>Standings</RailTitle>
                 {activeDivision && (
                   <ClassBadge code={weightClass(activeDivision)} />
                 )}
+                {upNowDivisions.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDivisionOverride(d.id)}
+                    aria-pressed={d.id === activeDivisionId}
+                    className="focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    <CategoryBadge
+                      label={ageLabel(d.ageCategory)}
+                      active={d.id === activeDivisionId}
+                    />
+                  </button>
+                ))}
               </div>
             </CardHeader>
             <CardContent className="px-4">
-              {/* A lifter places in Open and, when one applies, an age band. The
-                  same total can rank differently in each, so both are reachable. */}
-              {upNowDivisions.length > 0 && (
-                <div className="mb-3 flex flex-wrap gap-1.5">
-                  {upNowDivisions.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => setDivisionOverride(d.id)}
-                      aria-pressed={d.id === activeDivisionId}
-                      className="focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-                    >
-                      <CategoryBadge
-                        label={ageLabel(d.ageCategory)}
-                        active={d.id === activeDivisionId}
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
 
               {standings.length ? (
-                <ol className="space-y-1.5">
-                  {standings.slice(0, 3).map((s) => (
-                    <li
-                      key={s.lifter.id}
-                      className={cn(
-                        "flex items-baseline gap-2 rounded-md px-2 py-1.5 text-sm",
-                        s.lifter.id === upNow?.lifter.id && "bg-muted",
-                      )}
-                    >
-                      <span className="w-4 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
-                        {s.rank}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">
-                        {s.lifter.name}
-                      </span>
-                      <span
-                        className="text-xs text-muted-foreground tabular-nums"
-                        title={`Wilks · ${formatBw(s.lifter.bw)} lb`}
-                      >
-                        {formatWilks(s.wilks)}
-                      </span>
-                      <span className="w-12 shrink-0 text-right font-semibold tabular-nums">
-                        {formatWeight(s.total)}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                <>
+                  {/* Two bare numbers to a row is a guess without these. */}
+                  <div className="flex items-baseline gap-2 px-2 pb-1 text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
+                    <span className="w-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 flex-1">Athlete</span>
+                    <span className="w-14 shrink-0 text-right">Wilks</span>
+                    <span className="w-12 shrink-0 text-right">Total</span>
+                  </div>
+                  <ol className="space-y-1.5">
+                    {standings.slice(0, 3).map((s) => (
+                      <StandingRow
+                        key={s.lifter.id}
+                        standing={s}
+                        highlight={s.lifter.id === upNow?.lifter.id}
+                      />
+                    ))}
+                  </ol>
+
+                  {/* The lifter on the platform, when the top three does not
+                      already contain them. Where they stand is the reason
+                      anyone glances at this card mid-attempt, and it should
+                      not require scrolling a division to find. */}
+                  {outsideTop3 && (
+                    <ol className="mt-1.5 space-y-1.5 border-t border-border pt-1.5">
+                      <StandingRow standing={outsideTop3} highlight />
+                    </ol>
+                  )}
+                </>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   Nothing on the board yet.

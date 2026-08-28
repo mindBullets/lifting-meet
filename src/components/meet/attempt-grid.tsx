@@ -140,7 +140,7 @@ export function AttemptGrid({
     return helper.columns([
       helper.accessor("name", {
         id: "name",
-        header: "Lifter",
+        header: "Athlete",
         cell: ({ row }) => (
           <span className="font-medium whitespace-nowrap">
             {row.original.name}
