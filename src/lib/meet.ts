@@ -52,9 +52,26 @@ export const weightClass = (d: DivisionRef): string => {
     : `${letter}${d.weightClassMax}`;
 };
 
+export type Platform = {
+  id: string;
+  name: string;
+  number: number;
+  currentFlightId: string | null;
+  currentLift: LiftKey;
+};
+
+export type Flight = {
+  id: string;
+  name: string;
+  orderIndex: number;
+  platformId: string;
+};
+
 export type Lifter = {
   id: string;
   name: string;
+  /** Which flight this lifter is in. The grid shows one flight at a time. */
+  flightId: string;
   /** Null until weigh-in. */
   bw: number | null;
   /**
@@ -79,7 +96,14 @@ export type LogEntry = {
 export type MeetState = {
   meetId: string;
   meetName: string;
-  flight: string;
+  /**
+   * Platforms run independently: one can be on its third squat flight while
+   * another has moved to bench. So the pointer to what is happening now belongs
+   * to the platform, and a scorekeeper works one at a time.
+   */
+  platforms: Platform[];
+  flights: Flight[];
+  platformId: string | null;
   flightId: string | null;
   currentLift: LiftKey;
   divisions: DivisionRef[];
@@ -145,10 +169,25 @@ const bwOrder = (l: Lifter) => l.bw ?? Number.POSITIVE_INFINITY;
  * first. Ties break by attempt number, then by lower bodyweight. Attempts with no
  * declared weight are not in the running at all.
  */
+/** The flight currently on the selected platform. */
+export const currentFlight = (state: MeetState): Flight | null =>
+  state.flights.find((f) => f.id === state.flightId) ?? null;
+
+/** Flights that run on the selected platform, in running order. */
+export const flightsOnPlatform = (state: MeetState): Flight[] =>
+  state.flights.filter((f) => f.platformId === state.platformId);
+
+/**
+ * Only the flight on the platform. Two flights are never on the bar at once, so
+ * a lifter waiting in flight B must not appear in flight A's lifting order.
+ */
+export const liftersInFlight = (state: MeetState): Lifter[] =>
+  state.lifters.filter((l) => l.flightId === state.flightId);
+
 export function getQueue(state: MeetState): QueueItem[] {
   const items: QueueItem[] = [];
 
-  for (const lifter of state.lifters) {
+  for (const lifter of liftersInFlight(state)) {
     const attempts = lifter.lifts[state.currentLift];
     attempts.forEach((attempt, i) => {
       if (isPending(attempt) && isDeclared(attempt)) {
@@ -236,6 +275,8 @@ export type Standing = {
  * is different. Ranking is per division, never per lifter.
  */
 export function standingsFor(state: MeetState, divisionId: string): Standing[] {
+  // Deliberately not scoped to the flight. A division is contested across the
+  // whole meet, so flighting must not change who is winning it.
   return state.lifters
     .filter((l) => l.divisionIds.includes(divisionId))
     .sort(

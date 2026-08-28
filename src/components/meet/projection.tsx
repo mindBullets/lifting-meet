@@ -8,6 +8,7 @@ import { ensureMeetStore, getMeetSnapshot, subscribeMeet } from "@/lib/meet-stor
 import {
   type MeetState,
   LIFT_LABEL,
+  currentFlight,
   divisionLabel,
   formatWeight,
   getUpNext,
@@ -53,7 +54,7 @@ export function Projection({ initialState }: { initialState: MeetState }) {
           {state.meetName}
         </h1>
         <p className="text-[1.6vw] text-muted-foreground">
-          {state.flight} · {LIFT_LABEL[state.currentLift]}
+          {currentFlight(state)?.name ?? "—"} · {LIFT_LABEL[state.currentLift]}
         </p>
         {/* Spectators do not need a connection indicator, but staff glancing at
             the projector do — a frozen board and a quiet room look identical. */}

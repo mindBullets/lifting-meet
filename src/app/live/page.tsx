@@ -12,12 +12,18 @@ export const metadata = {
  * The spectator projection. Anyone can open it, on any device, with no account:
  * RLS lets the anon role read a live meet, and realtime keeps it current.
  */
-export default async function LivePage() {
+export default async function LivePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ platform?: string }>;
+}) {
+  const { platform } = await searchParams;
+
   let initialState: MeetState | null = null;
   let detail = "";
 
   try {
-    initialState = await loadLiveMeet();
+    initialState = await loadLiveMeet(platform);
   } catch (error) {
     detail =
       error instanceof MeetLoadError

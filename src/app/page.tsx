@@ -8,14 +8,22 @@ import type { MeetState } from "@/lib/meet";
 // whatever the database held the day it was deployed.
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  // A scorekeeper works one platform at a time; which one is a view choice, so
+  // it lives in the URL rather than in the database.
+  searchParams: Promise<{ platform?: string }>;
+}) {
+  const { platform } = await searchParams;
+
   // Only the read is guarded. Building the JSX inside the try would also
   // swallow render errors, which belong to an error boundary, not to us.
   let initialState: MeetState | null = null;
   let detail = "";
 
   try {
-    initialState = await loadLiveMeet();
+    initialState = await loadLiveMeet(platform);
   } catch (error) {
     detail =
       error instanceof MeetLoadError

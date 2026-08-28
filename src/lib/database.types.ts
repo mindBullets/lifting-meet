@@ -273,18 +273,21 @@ export type Database = {
           meet_id: string
           name: string
           order_index: number
+          platform_id: string
         }
         Insert: {
           id?: string
           meet_id: string
           name: string
           order_index?: number
+          platform_id: string
         }
         Update: {
           id?: string
           meet_id?: string
           name?: string
           order_index?: number
+          platform_id?: string
         }
         Relationships: [
           {
@@ -293,6 +296,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "meets"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flights_platform_fk"
+            columns: ["platform_id", "meet_id"]
+            isOneToOne: false
+            referencedRelation: "platforms"
+            referencedColumns: ["id", "meet_id"]
           },
         ]
       }
@@ -390,8 +400,6 @@ export type Database = {
         Row: {
           age_basis: string
           created_at: string
-          current_flight_id: string | null
-          current_lift: Database["public"]["Enums"]["lift_kind"]
           id: string
           meet_date: string
           name: string
@@ -403,8 +411,6 @@ export type Database = {
         Insert: {
           age_basis?: string
           created_at?: string
-          current_flight_id?: string | null
-          current_lift?: Database["public"]["Enums"]["lift_kind"]
           id?: string
           meet_date: string
           name: string
@@ -416,8 +422,6 @@ export type Database = {
         Update: {
           age_basis?: string
           created_at?: string
-          current_flight_id?: string | null
-          current_lift?: Database["public"]["Enums"]["lift_kind"]
           id?: string
           meet_date?: string
           name?: string
@@ -426,12 +430,49 @@ export type Database = {
           updated_at?: string
           venue?: string | null
         }
+        Relationships: []
+      }
+      platforms: {
+        Row: {
+          created_at: string
+          current_flight_id: string | null
+          current_lift: Database["public"]["Enums"]["lift_kind"]
+          id: string
+          meet_id: string
+          name: string
+          number: number
+        }
+        Insert: {
+          created_at?: string
+          current_flight_id?: string | null
+          current_lift?: Database["public"]["Enums"]["lift_kind"]
+          id?: string
+          meet_id: string
+          name: string
+          number: number
+        }
+        Update: {
+          created_at?: string
+          current_flight_id?: string | null
+          current_lift?: Database["public"]["Enums"]["lift_kind"]
+          id?: string
+          meet_id?: string
+          name?: string
+          number?: number
+        }
         Relationships: [
           {
-            foreignKeyName: "meets_current_flight_fk"
-            columns: ["current_flight_id"]
+            foreignKeyName: "platforms_current_flight_fk"
+            columns: ["current_flight_id", "meet_id"]
             isOneToOne: false
             referencedRelation: "flights"
+            referencedColumns: ["id", "meet_id"]
+          },
+          {
+            foreignKeyName: "platforms_meet_id_fkey"
+            columns: ["meet_id"]
+            isOneToOne: false
+            referencedRelation: "meets"
             referencedColumns: ["id"]
           },
         ]
@@ -471,6 +512,10 @@ export type Database = {
       meet_has_staff: { Args: { m: string }; Returns: boolean }
       set_bodyweight: {
         Args: { p_bodyweight: number; p_entry_id: string }
+        Returns: Json
+      }
+      set_platform_focus: {
+        Args: { p_flight_id?: string; p_lift?: string; p_platform_id: string }
         Returns: Json
       }
     }

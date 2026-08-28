@@ -1,5 +1,4 @@
 "use client";
-
 import Link from "next/link";
 import {
   Check,
@@ -16,21 +15,17 @@ import type { OutboxStatus } from "@/lib/outbox";
 import {
   type AttemptResult,
   type MeetState,
-  LIFT_LABEL,
   formatClock,
 } from "@/lib/meet";
-
 /* -------------------------------------------------------------------------- */
 /* Result colours — one source of truth for both routes                       */
 /* -------------------------------------------------------------------------- */
-
 export type CellTone = {
   result: AttemptResult;
   declared: boolean;
   upNow?: boolean;
   selected?: boolean;
 };
-
 export function attemptToneClasses({
   result,
   declared,
@@ -49,21 +44,17 @@ export function attemptToneClasses({
     selected && !upNow && "border-ring ring-2 ring-ring/40",
   );
 }
-
 export function ResultMark({ result }: { result: AttemptResult }) {
   if (result === "good") return <Check className="size-3.5" aria-hidden />;
   if (result === "no") return <X className="size-3.5" aria-hidden />;
   return null;
 }
-
 /** Screen-reader text so colour is never the only carrier of meaning. */
 export const resultWord = (result: AttemptResult) =>
   result === "good" ? "good lift" : result === "no" ? "no lift" : "pending";
-
 /* -------------------------------------------------------------------------- */
 /* Header                                                                     */
 /* -------------------------------------------------------------------------- */
-
 /**
  * What the queue is doing, in the one place a scorekeeper already looks.
  *
@@ -87,7 +78,6 @@ export function SyncChip({ outbox }: { outbox: OutboxStatus }) {
       </Link>
     );
   }
-
   if (outbox.blocked) {
     return (
       <span
@@ -100,7 +90,6 @@ export function SyncChip({ outbox }: { outbox: OutboxStatus }) {
       </span>
     );
   }
-
   if (outbox.pending > 0) {
     return (
       <span
@@ -113,7 +102,6 @@ export function SyncChip({ outbox }: { outbox: OutboxStatus }) {
       </span>
     );
   }
-
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground"
@@ -125,7 +113,6 @@ export function SyncChip({ outbox }: { outbox: OutboxStatus }) {
     </span>
   );
 }
-
 export function MeetHeader({
   state,
   outbox,
@@ -152,11 +139,9 @@ export function MeetHeader({
           Origin
         </Link>
         <span className="truncate text-sm text-muted-foreground">
-          {state.meetName} · {state.flight} ·{" "}
-          <span className="text-foreground">{LIFT_LABEL[state.currentLift]}</span>
+          {state.meetName}
         </span>
       </div>
-
       <div className="ml-auto flex items-center gap-2">
         {right}
         <SyncChip outbox={outbox} />
@@ -164,11 +149,9 @@ export function MeetHeader({
     </header>
   );
 }
-
 /* -------------------------------------------------------------------------- */
 /* Platform actions                                                           */
 /* -------------------------------------------------------------------------- */
-
 export function GoodLiftButton({
   onClick,
   disabled,
@@ -196,7 +179,6 @@ export function GoodLiftButton({
     </button>
   );
 }
-
 export function NoLiftButton({
   onClick,
   disabled,
@@ -224,11 +206,9 @@ export function NoLiftButton({
     </button>
   );
 }
-
 /* -------------------------------------------------------------------------- */
 /* Footer                                                                     */
 /* -------------------------------------------------------------------------- */
-
 export function MeetFooter({
   onReset,
   onUndo,

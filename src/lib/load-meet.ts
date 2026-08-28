@@ -3,20 +3,17 @@ import {
   LIFTS,
   type Attempt,
   type DivisionRef,
+  type Flight,
   type LiftKey,
   type Lifter,
   type MeetState,
+  type Platform,
 } from "@/lib/meet";
 
 /**
  * Read the live meet out of Postgres and shape it into the MeetState the grid
- * and the rail already consume.
- *
- * One round trip. PostgREST nests the whole meet through the foreign keys, so
- * there is no waterfall and no chance of the pieces disagreeing with each
- * other. Ordering is done here rather than in the query: the queue is derived
- * anyway, and sorting in one place is easier to reason about than sorting
- * spread across nested `order` parameters.
+ * and the rail already consume. One nested round trip, so the pieces cannot
+ * disagree with each other.
  */
 
 /* -------------------------------------------------------------------------- */
@@ -37,7 +34,7 @@ type AttemptRow = {
   id: string;
   lift: LiftKey;
   attempt_number: number; // 1-3 in the database, 0-2 in the UI
-  weight: number | string | null; // numeric arrives as a string over PostgREST
+  weight: number | string | null;
   result: "good" | "no" | null;
 };
 
@@ -46,6 +43,7 @@ type EntryRow = {
   display_name: string;
   bodyweight: number | string | null;
   lot_number: number | null;
+  flight_id: string;
   entry_divisions: { division_id: string; is_primary: boolean }[];
   attempts: AttemptRow[];
 };
@@ -53,27 +51,39 @@ type EntryRow = {
 type MeetRow = {
   id: string;
   name: string;
-  current_lift: LiftKey;
-  current_flight_id: string | null;
-  flights: { id: string; name: string; order_index: number }[];
+  platforms: {
+    id: string;
+    name: string;
+    number: number;
+    current_flight_id: string | null;
+    current_lift: LiftKey;
+  }[];
+  flights: {
+    id: string;
+    name: string;
+    order_index: number;
+    platform_id: string;
+  }[];
   divisions: DivisionRow[];
   entries: EntryRow[];
 };
 
 /**
- * `flights!meet_id` names the column that owns the relationship. Two foreign
- * keys join these tables — flights.meet_id, and meets.current_flight_id
- * pointing back — and PostgREST refuses to guess between them.
+ * `flights!meet_id` names the column that owns the relationship, because
+ * platforms reference flights too and PostgREST refuses to guess. Flights come
+ * back flat and are attached to their platform in TypeScript: the composite key
+ * on (platform_id, meet_id) is not reachable by a simple embed hint.
  *
- * Comments cannot live inside this string: it is a PostgREST select
+ * Comments cannot live inside this string. It is a PostgREST select
  * expression, not SQL.
  */
 const SELECT = `
-  id, name, current_lift, current_flight_id,
-  flights!meet_id ( id, name, order_index ),
+  id, name,
+  platforms ( id, name, number, current_flight_id, current_lift ),
+  flights!meet_id ( id, name, order_index, platform_id ),
   divisions ( id, code, label, sex, weight_class_max, age_category, order_index ),
   entries (
-    id, display_name, bodyweight, lot_number,
+    id, display_name, bodyweight, lot_number, flight_id,
     entry_divisions ( division_id, is_primary ),
     attempts ( id, lift, attempt_number, weight, result )
   )
@@ -83,7 +93,6 @@ const SELECT = `
 /* Mapping                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Postgres numeric comes back as a string to protect precision. */
 const num = (v: number | string | null): number | null => {
   if (v === null) return null;
   const n = typeof v === "number" ? v : Number(v);
@@ -126,13 +135,14 @@ function toLifter(row: EntryRow): Lifter {
     id: row.id,
     name: row.display_name,
     bw: num(row.bodyweight),
+    flightId: row.flight_id,
     divisionIds: row.entry_divisions.map((d) => d.division_id),
     primaryDivisionId: primary?.division_id ?? null,
     lifts: toLifts(row.attempts),
   };
 }
 
-function toState(row: MeetRow): MeetState {
+function toState(row: MeetRow, wantPlatformId?: string): MeetState {
   const divisions: DivisionRef[] = row.divisions
     .map((d) => ({
       id: d.id,
@@ -145,22 +155,47 @@ function toState(row: MeetRow): MeetState {
     }))
     .sort((a, b) => a.orderIndex - b.orderIndex);
 
-  const flight =
-    row.flights.find((f) => f.id === row.current_flight_id) ??
-    [...row.flights].sort((a, b) => a.order_index - b.order_index)[0];
+  const flights: Flight[] = row.flights
+    .map((f) => ({
+      id: f.id,
+      name: f.name,
+      orderIndex: f.order_index,
+      platformId: f.platform_id,
+    }))
+    .sort((a, b) => a.orderIndex - b.orderIndex);
+
+  const platforms: Platform[] = row.platforms
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      number: p.number,
+      currentFlightId: p.current_flight_id,
+      currentLift: p.current_lift,
+    }))
+    .sort((a, b) => a.number - b.number);
+
+  // A scorekeeper works one platform at a time. Default to the first, which is
+  // the only one at Origin and the lowest-numbered anywhere else.
+  const platform =
+    platforms.find((p) => p.id === wantPlatformId) ?? platforms[0] ?? null;
+
+  const flightId =
+    platform?.currentFlightId ??
+    flights.find((f) => f.platformId === platform?.id)?.id ??
+    null;
 
   const lifters = row.entries
     .map(toLifter)
-    // Lot order is the meet's own stable order; name keeps it deterministic
-    // for anyone not yet assigned a lot.
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
     meetId: row.id,
     meetName: row.name,
-    flight: flight?.name ?? "—",
-    flightId: flight?.id ?? null,
-    currentLift: row.current_lift,
+    platforms,
+    flights,
+    platformId: platform?.id ?? null,
+    flightId,
+    currentLift: platform?.currentLift ?? "squat",
     divisions,
     lifters,
     history: [],
@@ -177,9 +212,9 @@ export class MeetLoadError extends Error {}
 /**
  * The meet currently being run. Anonymous readers can see it because RLS lets
  * anyone read a meet whose status is live or complete — the same path the
- * projection screen will use.
+ * projection screen uses.
  */
-export async function loadLiveMeet(): Promise<MeetState> {
+export async function loadLiveMeet(platformId?: string): Promise<MeetState> {
   const { data, error } = await supabaseServer()
     .from("meets")
     .select(SELECT)
@@ -197,5 +232,5 @@ export async function loadLiveMeet(): Promise<MeetState> {
     );
   }
 
-  return toState(data);
+  return toState(data, platformId);
 }

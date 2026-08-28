@@ -7,6 +7,7 @@ import { useMeet } from "@/hooks/use-meet";
 import { AttemptGrid, type RowVM } from "@/components/meet/attempt-grid";
 import { CellActions, type Anchor } from "@/components/meet/cell-actions";
 import { StaffBar } from "@/components/meet/staff-bar";
+import { FlightBar } from "@/components/meet/flight-bar";
 import { useMeetRole } from "@/hooks/use-meet-role";
 import {
   GoodLiftButton,
@@ -21,8 +22,10 @@ import {
   type MeetState,
   attemptLabel,
   bestFor,
+  currentFlight,
   divisionLabel,
   divisionsOf,
+  liftersInFlight,
   formatBw,
   formatWeight,
   getUpNext,
@@ -67,7 +70,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
 
   const rows: RowVM[] = useMemo(
     () =>
-      state.lifters.map((lifter) => ({
+      liftersInFlight(state).map((lifter) => ({
         id: lifter.id,
         name: lifter.name,
         bw: lifter.bw,
@@ -148,6 +151,10 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
         right={<StaffBar {...meetRole} />}
       />
 
+      <div className="border-b border-border bg-card px-5 py-2">
+        <FlightBar state={state} canScore={canScore} onChanged={reload} />
+      </div>
+
       <div className="flex flex-1 flex-col gap-4 p-4 xl:flex-row">
         <main className="min-w-0 flex-1">
           {!canScore && !meetRole.loading && (
@@ -166,7 +173,15 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
             </p>
           )}
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <AttemptGrid rows={rows} lift={lift} onSelect={handleSelect} />
+            {rows.length ? (
+              <AttemptGrid rows={rows} lift={lift} onSelect={handleSelect} />
+            ) : (
+              <p className="px-5 py-8 text-sm text-muted-foreground">
+                {currentFlight(state)
+                  ? "Nobody is in this flight yet."
+                  : "This platform has no flight selected."}
+              </p>
+            )}
           </div>
           {canScore && (
             <p className="mt-2 px-1 text-xs text-muted-foreground">
