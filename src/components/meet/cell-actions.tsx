@@ -27,6 +27,7 @@ export function CellActions({
   onLog,
   onWeight,
   onClose,
+  canScore = true,
 }: {
   anchor: Anchor;
   attempt: Attempt;
@@ -35,6 +36,8 @@ export function CellActions({
   onLog: (result: "good" | "no") => void;
   onWeight: (weight: number | null) => void;
   onClose: () => void;
+  /** Every control here writes, so one flag covers the panel. */
+  canScore?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(
@@ -107,9 +110,15 @@ export function CellActions({
           }}
           placeholder="Weight"
           aria-label="Attempt weight in pounds"
+          disabled={!canScore}
           className="h-8"
         />
-        <Button size="sm" variant="secondary" onClick={commitWeight}>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={!canScore}
+          onClick={commitWeight}
+        >
           Set
         </Button>
       </div>
@@ -117,20 +126,26 @@ export function CellActions({
       <div className="flex gap-1.5">
         <GoodLiftButton
           size="sm"
-          disabled={attempt.weight === null}
+          disabled={attempt.weight === null || !canScore}
           onClick={() => onLog("good")}
         />
         <NoLiftButton
           size="sm"
-          disabled={attempt.weight === null}
+          disabled={attempt.weight === null || !canScore}
           onClick={() => onLog("no")}
         />
       </div>
 
-      {attempt.weight === null && (
+      {!canScore ? (
         <p className="mt-2 text-[11px] leading-tight text-muted-foreground">
-          Declare a weight before this attempt can be logged.
+          Sign in as staff to change this attempt.
         </p>
+      ) : (
+        attempt.weight === null && (
+          <p className="mt-2 text-[11px] leading-tight text-muted-foreground">
+            Declare a weight before this attempt can be logged.
+          </p>
+        )
       )}
     </div>
   );

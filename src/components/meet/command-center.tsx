@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { useMeet } from "@/hooks/use-meet";
 import { AttemptGrid, type RowVM } from "@/components/meet/attempt-grid";
 import { CellActions, type Anchor } from "@/components/meet/cell-actions";
 import { StaffBar } from "@/components/meet/staff-bar";
+import { useMeetRole } from "@/hooks/use-meet-role";
 import {
   GoodLiftButton,
   MeetFooter,
@@ -45,6 +47,13 @@ const RailTitle = ({ children }: { children: React.ReactNode }) => (
 export function CommandCenter({ initialState }: { initialState: MeetState }) {
   const { state, outbox, log, changeWeight, undoLast, reload } =
     useMeet(initialState);
+
+  // Held here rather than inside StaffBar so the meet is asked once, and so the
+  // controls and the badge can never disagree about who is signed in.
+  const meetRole = useMeetRole(initialState.meetId);
+  // While the session is still loading, assume no. A brief disabled button
+  // costs a moment; an enabled one costs a lift that never saves.
+  const canScore = meetRole.role === "staff";
   const [selection, setSelection] = useState<Selection>(null);
   // Which of the up-now lifter's divisions the rail is showing. Held loosely:
   // when the platform moves to someone else the override stops matching and the
@@ -133,11 +142,29 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
       <MeetHeader
         state={state}
         outbox={outbox}
-        right={<StaffBar meetId={state.meetId} />}
+        right={<StaffBar {...meetRole} />}
       />
 
       <div className="flex flex-1 flex-col gap-4 p-4 xl:flex-row">
         <main className="min-w-0 flex-1">
+          {!canScore && !meetRole.loading && (
+            <p className="mb-3 rounded-lg border border-platform-border bg-platform-soft px-3 py-2 text-sm">
+              {meetRole.role === "anonymous" ? (
+                <>
+                  You are watching, not scoring.{" "}
+                  <Link href="/sign-in" className="font-medium underline">
+                    Sign in
+                  </Link>{" "}
+                  to log attempts.
+                </>
+              ) : (
+                <>
+                  Your account is not staff on this meet, so scoring is off. Ask
+                  whoever owns it to add you.
+                </>
+              )}
+            </p>
+          )}
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <AttemptGrid rows={rows} lift={lift} onSelect={handleSelect} />
           </div>
@@ -172,11 +199,13 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                   </p>
                   <div className="flex gap-2">
                     <GoodLiftButton
+                      disabled={!canScore}
                       onClick={() =>
                         logAt(upNow.lifter.id, upNow.attempt, "good")
                       }
                     />
                     <NoLiftButton
+                      disabled={!canScore}
                       onClick={() => logAt(upNow.lifter.id, upNow.attempt, "no")}
                     />
                   </div>
@@ -290,6 +319,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
       <MeetFooter
         onReset={reload}
         onUndo={undoLast}
+        canScore={canScore}
         undoLabel={undoLabel}
       />
 
@@ -306,6 +336,7 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
             weightAt(selection.lifterId, selection.index, weight)
           }
           onClose={closeSelection}
+          canScore={canScore}
         />
       )}
     </div>

@@ -72,11 +72,27 @@ export const resultWord = (result: AttemptResult) =>
  * the thing that must not look like work saved.
  */
 export function SyncChip({ outbox }: { outbox: OutboxStatus }) {
-  if (outbox.blockedReason) {
+  // Held, not lost. Says what to do about it, and names the count so the size
+  // of what is waiting is never a mystery.
+  if (outbox.blocked?.kind === "auth") {
+    return (
+      <Link
+        href="/sign-in"
+        className="inline-flex items-center gap-1.5 rounded-full border border-platform-border bg-platform-soft px-2.5 py-1 text-xs font-medium hover:underline"
+        title={`${outbox.blocked.reason} Nothing is lost — signing in sends them.`}
+        role="status"
+      >
+        <CloudAlert className="size-3.5" aria-hidden />
+        Sign in to save {outbox.pending}
+      </Link>
+    );
+  }
+
+  if (outbox.blocked) {
     return (
       <span
         className="inline-flex items-center gap-1.5 rounded-full border border-no-border bg-no-soft px-2.5 py-1 text-xs font-medium text-no"
-        title={outbox.blockedReason}
+        title={outbox.blocked.reason}
         role="status"
       >
         <CloudAlert className="size-3.5" aria-hidden />
@@ -217,10 +233,12 @@ export function MeetFooter({
   onReset,
   onUndo,
   undoLabel,
+  canScore = true,
 }: {
   onReset: () => void;
   onUndo: () => void;
   undoLabel: string | null;
+  canScore?: boolean;
 }) {
   return (
     <footer className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-2.5 text-xs text-muted-foreground">
@@ -250,7 +268,7 @@ export function MeetFooter({
         variant="ghost"
         size="xs"
         onClick={onUndo}
-        disabled={!undoLabel}
+        disabled={!undoLabel || !canScore}
         className="text-muted-foreground"
       >
         <Undo2 aria-hidden />

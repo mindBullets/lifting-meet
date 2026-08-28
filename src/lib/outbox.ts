@@ -29,11 +29,19 @@ export type OutboxItem = {
   lastError: string | null;
 };
 
+/**
+ * Why the queue stopped, when it has.
+ *
+ * "auth" is held, not lost: the same request succeeds once somebody signs in,
+ * so the work waits. "rejected" is a rule the database will never accept, and
+ * retrying it forever would wall off everything queued behind it.
+ */
+export type OutboxBlock = { kind: "auth" | "rejected"; reason: string };
+
 export type OutboxStatus = {
   pending: number;
   sending: boolean;
-  /** Set when the queue is stuck: the head keeps failing for the same reason. */
-  blockedReason: string | null;
+  blocked: OutboxBlock | null;
   lastSyncedAt: string | null;
 };
 
@@ -71,14 +79,14 @@ function write(items: OutboxItem[]) {
 
 let items: OutboxItem[] = [];
 let sending = false;
-let blockedReason: string | null = null;
+let blocked: OutboxBlock | null = null;
 let lastSyncedAt: string | null = null;
 let loaded = false;
 
 let status: OutboxStatus = {
   pending: 0,
   sending: false,
-  blockedReason: null,
+  blocked: null,
   lastSyncedAt: null,
 };
 
@@ -90,13 +98,14 @@ function publish() {
   const next: OutboxStatus = {
     pending: items.length,
     sending,
-    blockedReason,
+    blocked,
     lastSyncedAt,
   };
   if (
     next.pending === status.pending &&
     next.sending === status.sending &&
-    next.blockedReason === status.blockedReason &&
+    next.blocked?.kind === status.blocked?.kind &&
+    next.blocked?.reason === status.blocked?.reason &&
     next.lastSyncedAt === status.lastSyncedAt
   ) {
     return;
@@ -125,7 +134,7 @@ export const getOutboxStatus = (): OutboxStatus => status;
 const SERVER_STATUS: OutboxStatus = {
   pending: 0,
   sending: false,
-  blockedReason: null,
+  blocked: null,
   lastSyncedAt: null,
 };
 export const getOutboxServerStatus = (): OutboxStatus => SERVER_STATUS;
@@ -160,7 +169,7 @@ export function enqueue(mutation: Mutation) {
 /* Flush                                                                      */
 /* -------------------------------------------------------------------------- */
 
-type SendOutcome = "sent" | "retry" | "drop";
+type SendOutcome = "sent" | "retry" | "hold" | "drop";
 
 async function send(item: OutboxItem): Promise<{ outcome: SendOutcome; error?: string }> {
   const m = item.mutation;
@@ -176,10 +185,15 @@ async function send(item: OutboxItem): Promise<{ outcome: SendOutcome; error?: s
 
   if (!error) return { outcome: "sent" };
 
-  // Postgres told us why. A rule violation will never succeed on a retry, so
-  // holding it in the queue would block every later attempt behind it forever.
+  // Not signed in, or signed in as someone who is not staff on this meet. This
+  // is NOT permanent: the identical request succeeds the moment a session
+  // appears, so the work is held rather than discarded. Dropping it here is
+  // what silently lost a lift once, because the tap came before the sign-in.
+  if (error.code === "42501") return { outcome: "hold", error: error.message };
+
+  // A rule the database will never accept. Keeping it at the head would wall
+  // off every attempt queued behind it for the rest of the meet.
   const permanent =
-    error.code === "42501" || // insufficient_privilege — not signed in as staff
     error.code === "22023" || // invalid_parameter_value
     error.code === "P0002"; // no_data_found
 
@@ -192,7 +206,7 @@ export async function flush(): Promise<void> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
 
   sending = true;
-  blockedReason = null;
+  blocked = null;
   publish();
 
   try {
@@ -210,9 +224,22 @@ export async function flush(): Promise<void> {
         continue;
       }
 
+      // Held in order until a session exists. Nothing is discarded.
+      if (outcome === "hold") {
+        blocked = {
+          kind: "auth",
+          reason: error ?? "Not signed in as staff for this meet.",
+        };
+        publish();
+        return;
+      }
+
       if (outcome === "drop") {
         items = items.slice(1);
-        blockedReason = error ?? "The database rejected a change.";
+        blocked = {
+          kind: "rejected",
+          reason: error ?? "The database rejected a change.",
+        };
         write(items);
         publish();
         continue;
@@ -220,8 +247,10 @@ export async function flush(): Promise<void> {
 
       const tries = head.tries + 1;
       if (tries >= MAX_TRIES) {
-        blockedReason =
-          `Could not save after ${MAX_TRIES} tries: ${error ?? "unknown error"}`;
+        blocked = {
+          kind: "rejected",
+          reason: `Could not save after ${MAX_TRIES} tries: ${error ?? "unknown error"}`,
+        };
         items = [{ ...head, tries, lastError: error ?? null }, ...items.slice(1)];
         write(items);
         publish();
@@ -255,7 +284,7 @@ export function pendingAttemptIds(): Set<string> {
 export function retryOutbox() {
   ensureLoaded();
   items = items.map((i) => ({ ...i, tries: 0 }));
-  blockedReason = null;
+  blocked = null;
   write(items);
   publish();
   void flush();
@@ -264,7 +293,7 @@ export function retryOutbox() {
 /** Abandon queued work. Only ever offered behind an explicit confirmation. */
 export function clearOutbox() {
   items = [];
-  blockedReason = null;
+  blocked = null;
   write(items);
   publish();
 }
@@ -277,10 +306,21 @@ export function startOutboxAutoFlush(): () => void {
   window.addEventListener("online", onOnline);
   window.addEventListener("focus", onOnline);
   const timer = window.setInterval(() => void flush(), 15_000);
+
+  // A held queue is waiting for exactly this. Signing in must drain it without
+  // the scorekeeper being asked to do anything further.
+  const { data: sub } = supabaseBrowser().auth.onAuthStateChange(() => {
+    blocked = null;
+    items = items.map((i) => ({ ...i, tries: 0 }));
+    publish();
+    void flush();
+  });
+
   void flush();
   return () => {
     window.removeEventListener("online", onOnline);
     window.removeEventListener("focus", onOnline);
     window.clearInterval(timer);
+    sub.subscription.unsubscribe();
   };
 }

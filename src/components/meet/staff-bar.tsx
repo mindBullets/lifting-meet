@@ -5,15 +5,19 @@ import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabaseBrowser } from "@/lib/supabase";
-import { useMeetRole } from "@/hooks/use-meet-role";
+import type { useMeetRole } from "@/hooks/use-meet-role";
 
 /**
  * Says plainly whether this browser can score, because the alternative is a
  * scorekeeper tapping GOOD LIFT for ten minutes before discovering none of it
  * was ever allowed to save.
  */
-export function StaffBar({ meetId }: { meetId: string }) {
-  const { role, loading, session, claim } = useMeetRole(meetId);
+export function StaffBar({
+  role,
+  loading,
+  session,
+  claim,
+}: ReturnType<typeof useMeetRole>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
