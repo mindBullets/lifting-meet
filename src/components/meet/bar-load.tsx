@@ -21,9 +21,12 @@ export function BarLoadPanel({
 }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
-      <span className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
-        Each side
+      {/* The target restated, so the line is a whole sentence a loader can
+          read without looking up at the big number and back down. */}
+      <span className="text-sm font-semibold tabular-nums">
+        {load.target} {load.units}
       </span>
+      <span className="text-xs text-muted-foreground">= each side</span>
 
       {load.perSide.length ? (
         load.perSide.map((plate, i) => (
@@ -39,7 +42,7 @@ export function BarLoadPanel({
       )}
 
       <span className="text-xs text-muted-foreground tabular-nums">
-        = {load.perSideWeight} + {load.bar} {load.units} bar
+        + {load.bar} bar
       </span>
 
       {/* A weight the plates cannot make is not a rounding matter: the number
