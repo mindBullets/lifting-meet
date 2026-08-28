@@ -7,8 +7,6 @@ import {
   type MeetState,
   categoryLabel,
   divisionsOf,
-  primaryDivision,
-  weightClass,
 } from "@/lib/meet";
 
 /**
@@ -75,12 +73,10 @@ export function DivisionBadges({
   lifter: Lifter;
   className?: string;
 }) {
-  const primary = primaryDivision(state, lifter);
   const divisions = divisionsOf(state, lifter);
 
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-1", className)}>
-      {primary && <ClassBadge code={weightClass(primary)} />}
       {divisions.map((d: DivisionRef) => (
         <CategoryBadge key={d.id} label={categoryLabel(d)} />
       ))}

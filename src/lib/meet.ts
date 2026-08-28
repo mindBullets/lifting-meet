@@ -184,16 +184,15 @@ const AGE_LABELS: Record<string, string> = {
 };
 
 /**
- * A category badge, named for the board it stands for.
+ * A badge naming one whole division: "W123 Teen 3", "W123 Open".
  *
- * Open is the only one that needs the sex spelled out. The age bands sit beside
- * a class badge that already carries the W or M, but "Open" alone reads as one
- * pooled division when it is two.
+ * Every USAPL division carries its weight class — Open 56 kg and Open 60 kg are
+ * separate boards with separate winners — so the class is part of the name, not
+ * a prefix to be factored out and mentally redistributed across the badges
+ * beside it. Each badge stands alone.
  */
 export const categoryLabel = (d: DivisionRef): string =>
-  d.ageCategory === "open"
-    ? `${d.sex === "f" ? "W" : "M"} Open`
-    : ageLabel(d.ageCategory);
+  `${weightClass(d)} ${ageLabel(d.ageCategory)}`;
 
 export const ageLabel = (category: string): string =>
   AGE_LABELS[category] ??

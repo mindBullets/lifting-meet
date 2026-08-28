@@ -8,7 +8,6 @@ import { CellActions, type Anchor } from "@/components/meet/cell-actions";
 import { StaffBar } from "@/components/meet/staff-bar";
 import {
   CategoryBadge,
-  ClassBadge,
   DivisionBadges,
 } from "@/components/meet/division-badges";
 import { FlightBar } from "@/components/meet/flight-bar";
@@ -43,7 +42,6 @@ import {
   lastLogged,
   standingsFor,
   totalFor,
-  weightClass,
   wilksFor,
 } from "@/lib/meet";
 
@@ -180,8 +178,6 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
     divisionOverride && upNowDivisions.some((d) => d.id === divisionOverride)
       ? divisionOverride
       : ((upNow ? mostSpecificDivision(state, upNow.lifter)?.id : null) ?? null);
-  const activeDivision =
-    upNowDivisions.find((d) => d.id === activeDivisionId) ?? null;
   const standings = activeDivisionId
     ? standingsFor(state, activeDivisionId)
     : [];
@@ -303,9 +299,6 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                   one row of choices rather than a title and a toolbar. */}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <RailTitle>Standings</RailTitle>
-                {activeDivision && (
-                  <ClassBadge code={weightClass(activeDivision)} />
-                )}
                 {upNowDivisions.map((d) => (
                   <button
                     key={d.id}
