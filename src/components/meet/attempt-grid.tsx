@@ -1,13 +1,9 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
-  columnFilteringFeature,
   columnVisibilityFeature,
   createColumnHelper,
-  createFilteredRowModel,
-  filterFn_includesString,
-  globalFilteringFeature,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
@@ -37,40 +33,14 @@ import {
   formatWilks,
 } from "@/lib/meet";
 
-// v9 registers the row model and the filter functions on the feature set
-// itself, not as table options.
-const features = tableFeatures({
-  columnFilteringFeature,
-  globalFilteringFeature,
-  columnVisibilityFeature,
-  filteredRowModel: createFilteredRowModel(),
-  filterFns: { includesString: filterFn_includesString },
-});
+const features = tableFeatures({ columnVisibilityFeature });
 
 /**
  * Bodyweight is defined and hidden rather than removed: it still reaches the
  * row and still feeds the Wilks score, it is simply not a number anyone acts on
  * mid-meet. One entry here brings it back.
  */
-const HIDDEN_COLUMNS = { bw: false, results: false };
-
-/**
- * Does this lifter have an attempt in the lift on the board matching the
- * filter? "pending" means declared and not yet judged, which is what "still to
- * come" means at a meet — an undeclared attempt is not waiting for anything.
- */
-const resultsFilter = (
-  row: { getValue: (id: string) => unknown },
-  columnId: string,
-  value: unknown,
-) => {
-  if (value === "all" || !value) return true;
-  const attempts = row.getValue(columnId) as AttemptVM[];
-  if (value === "pending") {
-    return attempts.some((a) => a.weight !== null && a.result === null);
-  }
-  return attempts.some((a) => a.result === value);
-};
+const HIDDEN_COLUMNS = { bw: false };
 
 export type AttemptVM = {
   index: AttemptIndex;
@@ -160,18 +130,10 @@ export function AttemptGrid({
   rows,
   lift,
   onSelect,
-  globalFilter = "",
-  resultFilter = "all",
-  onVisibleCount,
 }: {
   rows: RowVM[];
   lift: LiftKey;
   onSelect: SelectHandler;
-  /** Free text over athlete and division. */
-  globalFilter?: string;
-  /** all | good | no | pending, matched against the lift on the board. */
-  resultFilter?: string;
-  onVisibleCount?: (shown: number, total: number) => void;
 }) {
   // Column definitions are rebuilt only when the lift or the handler identity
   // changes; the page memoises onSelect, so in practice that is once.
@@ -250,12 +212,6 @@ export function AttemptGrid({
           </span>
         ),
       }),
-      helper.accessor("attempts", {
-        id: "results",
-        header: "",
-        filterFn: resultsFilter,
-        cell: () => null,
-      }),
       helper.display({
         id: "wilks",
         // Wilks scores the meet total, not the lift on the board. Saying so in
@@ -274,22 +230,8 @@ export function AttemptGrid({
     features,
     columns,
     data: rows,
-    state: {
-      globalFilter,
-      columnVisibility: HIDDEN_COLUMNS,
-      columnFilters: [{ id: "results", value: resultFilter }],
-    },
+    state: { columnVisibility: HIDDEN_COLUMNS },
   });
-
-  const visible = table.getRowModel().rows;
-
-  // Reported upward so the filter bar can say how much is hidden. Filtering the
-  // row model changes what is on screen and nothing else: the lifting order,
-  // up-now and the standings are all derived from the meet, not from these
-  // rows, so a hidden athlete still lifts when their turn comes.
-  useEffect(() => {
-    onVisibleCount?.(visible.length, rows.length);
-  }, [onVisibleCount, visible.length, rows.length]);
 
   return (
     <Table className="border-separate border-spacing-0">
@@ -312,7 +254,7 @@ export function AttemptGrid({
       </TableHeader>
 
       <TableBody>
-        {visible.map((row) => (
+        {table.getRowModel().rows.map((row) => (
           <TableRow
             key={row.id}
             data-up-now={row.original.hasUpNow || undefined}
