@@ -272,9 +272,11 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                     </p>
                   )}
 
-                  {/* Weight and how to build it on one line, at one size. */}
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-2">
-                    <p className="text-5xl leading-none font-bold tabular-nums">
+                  {/* Weight left, the bar that makes it right, each taking
+                      half. Two numbers competing for the same edge read worse
+                      than one on each. */}
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-3">
+                    <p className="min-w-0 flex-1 text-5xl leading-none font-bold tabular-nums">
                       {upNow.weight}
                       <span className="ml-1.5 text-base font-medium text-muted-foreground">
                         {state.units}
@@ -282,7 +284,9 @@ export function CommandCenter({ initialState }: { initialState: MeetState }) {
                     </p>
                     {(() => {
                       const load = loadBar(upNow.weight, state.units);
-                      return load ? <BarLoadPanel load={load} /> : null;
+                      return load ? (
+                        <BarLoadPanel load={load} className="min-w-0 flex-1" />
+                      ) : null;
                     })()}
                   </div>
 
